@@ -12,7 +12,9 @@
   },
   "dependencies": {
     "@project-manager/shared": "*",
+    "@prisma/client": "^5.9.1",
     "bullmq": "^5.1.8",
+    "express": "^4.18.2",
     "prom-client": "^15.1.0"
   },
   "devDependencies": {
