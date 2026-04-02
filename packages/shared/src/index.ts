@@ -11,5 +11,8 @@ export * from './types';
 // Utils
 export * from './utils';
 
+// JWT
+export * from './jwt';
+
 // Redis
 export * from './redis';
