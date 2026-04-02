@@ -1,0 +1,67 @@
+/**
+ * Express app setup for task-service
+ */
+
+import express, { type Request, type Response, type NextFunction } from 'express';
+import helmet from 'helmet';
+import cors from 'cors';
+import { router } from './routes';
+import { errorHandler } from './utils/errorHandler';
+import { env } from './config/env';
+
+const app = express();
+
+// Security middleware
+app.use(helmet());
+
+// CORS
+app.use(cors({
+  origin: env.ALLOWED_ORIGINS.split(','),
+  credentials: true,
+}));
+
+// Body parsing
+app.use(express.json({ limit: '1mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+// Request ID middleware
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  req.headers['x-request-id'] = req.headers['x-request-id'] || `req_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  next();
+});
+
+// Logging middleware
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    console.log(JSON.stringify({
+      level: 'info',
+      method: req.method,
+      path: req.path,
+      status: res.statusCode,
+      duration: `${duration}ms`,
+      requestId: req.headers['x-request-id'],
+      service: 'task-service',
+      timestamp: new Date().toISOString(),
+    }));
+  });
+  next();
+});
+
+// Routes
+app.use('/', router);
+
+// 404 handler
+app.use((req: Request, res: Response) => {
+  res.status(404).json({
+    error: 'Not Found',
+    message: `Cannot ${req.method} ${req.path}`,
+    requestId: req.headers['x-request-id'],
+  });
+});
+
+// Error handler (must be last)
+app.use(errorHandler);
+
+export { app };
