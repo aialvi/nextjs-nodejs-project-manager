@@ -2,6 +2,7 @@
  * Authentication routes
  */
 
+import type { Router as ExpressRouter } from 'express';
 import { Router } from 'express';
 import {
   registerController,
@@ -13,7 +14,7 @@ import {
 } from '../controllers/auth.controller';
 import { authenticate } from '../middleware/auth.middleware';
 
-const router = Router();
+const router: ExpressRouter = Router();
 
 /**
  * POST /auth/register

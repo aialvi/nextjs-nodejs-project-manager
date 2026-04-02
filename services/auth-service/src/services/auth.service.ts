@@ -4,17 +4,18 @@
  */
 
 import bcrypt from 'bcrypt';
-import { PrismaClient, UserRole } from '@prisma/client';
-import { generateId } from '@project-manager/shared';
+import { PrismaClient, UserRole as PrismaUserRole } from '@prisma/client';
+import { generateId, UserRole } from '@project-manager/shared';
 import {
   generateAccessToken,
   generateRefreshToken,
-  verifyRefreshToken,
+  verifyRefreshToken as verifyJwtRefreshToken,
 } from '../utils/jwt';
 import {
   storeRefreshToken,
   deleteRefreshToken,
   deleteAllRefreshTokens,
+  verifyRefreshToken as verifyRedisRefreshToken,
   storeSession,
 } from './redis.service';
 import { z } from 'zod';
@@ -55,7 +56,7 @@ export interface AuthResponse {
     id: string;
     email: string;
     name: string;
-    role: UserRole;
+    role: PrismaUserRole;
   };
 }
 
@@ -103,7 +104,7 @@ export async function register(input: RegisterInput): Promise<AuthResponse> {
       email: input.email,
       password: hashedPassword,
       name: input.name,
-      role: UserRole.MEMBER,
+      role: PrismaUserRole.MEMBER,
     },
   });
 
@@ -140,15 +141,25 @@ export async function login(input: LoginInput, metadata?: { ip?: string; userAge
  * Generate auth response with tokens
  */
 async function generateAuthResponse(
-  user: { id: string; email: string; name: string; role: UserRole },
+  user: { id: string; email: string; name: string; role: PrismaUserRole },
   metadata?: { ip?: string; userAgent?: string }
 ): Promise<AuthResponse> {
   const tokenId = generateId('token');
 
+  // Convert PrismaUserRole to shared UserRole
+  const getSharedRole = (role: PrismaUserRole): UserRole => {
+    switch (role) {
+      case 'ADMIN': return UserRole.ADMIN;
+      case 'MEMBER': return UserRole.MEMBER;
+      case 'VIEWER': return UserRole.VIEWER;
+      default: return UserRole.MEMBER;
+    }
+  };
+
   const tokenPayload = {
     userId: user.id,
     email: user.email,
-    role: user.role,
+    role: getSharedRole(user.role),
   };
 
   const accessToken = generateAccessToken({ ...tokenPayload, tokenId });
@@ -184,11 +195,11 @@ async function generateAuthResponse(
  */
 export async function refreshAccessToken(input: RefreshTokenInput): Promise<TokenPair> {
   // Verify refresh token
-  const payload = verifyRefreshToken(input.refreshToken);
+  const payload = verifyJwtRefreshToken(input.refreshToken);
   const tokenId = payload.tokenId || '';
 
   // Check if token exists in Redis
-  const tokenExists = await verifyRefreshToken(payload.userId, tokenId);
+  const tokenExists = await verifyRedisRefreshToken(payload.userId, tokenId);
   if (!tokenExists) {
     throw new Error('Invalid or expired refresh token');
   }
@@ -208,10 +219,21 @@ export async function refreshAccessToken(input: RefreshTokenInput): Promise<Toke
 
   // Generate new tokens
   const newTokenId = generateId('token');
+
+  // Convert PrismaUserRole to shared UserRole
+  const getSharedRole = (role: PrismaUserRole): UserRole => {
+    switch (role) {
+      case 'ADMIN': return UserRole.ADMIN;
+      case 'MEMBER': return UserRole.MEMBER;
+      case 'VIEWER': return UserRole.VIEWER;
+      default: return UserRole.MEMBER;
+    }
+  };
+
   const tokenPayload = {
     userId: user.id,
     email: user.email,
-    role: user.role,
+    role: getSharedRole(user.role),
   };
 
   const accessToken = generateAccessToken({ ...tokenPayload, tokenId: newTokenId });

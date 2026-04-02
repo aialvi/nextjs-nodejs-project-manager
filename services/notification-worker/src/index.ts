@@ -33,21 +33,23 @@ process.on("SIGINT", shutdown);
 
 // Health check endpoint (if running as HTTP server)
 if (process.env.ENABLE_HEALTH_SERVER === "true") {
-  const express = await import("express");
-  const app = express.default();
+  (async () => {
+    const express = await import("express");
+    const app = express.default();
 
-  app.get("/health", (_, res) => {
-    res.json({
-      status: "ok",
-      service: "notification-worker",
-      timestamp: new Date().toISOString(),
+    app.get("/health", (_, res) => {
+      res.json({
+        status: "ok",
+        service: "notification-worker",
+        timestamp: new Date().toISOString(),
+      });
     });
-  });
 
-  const PORT = process.env.PORT || 3006;
-  app.listen(PORT, () => {
-    console.log(`[NotificationWorker] Health server listening on port ${PORT}`);
-  });
+    const PORT = process.env.PORT || 3006;
+    app.listen(PORT, () => {
+      console.log(`[NotificationWorker] Health server listening on port ${PORT}`);
+    });
+  })();
 }
 
 export default worker;

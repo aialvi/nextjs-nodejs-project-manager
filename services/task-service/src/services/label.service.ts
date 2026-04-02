@@ -10,6 +10,8 @@ import * as taskCache from '../cache/task.cache';
 import * as projectRepo from '../repositories/project.repository';
 import { CreateLabelInput, UpdateLabelInput } from '../validators/task.validators';
 import { AppError } from '../utils/errorHandler';
+import { findLabelById } from '../repositories/label.repository';
+import { invalidateTask } from '../cache/cache.service';
 
 /**
  * Get labels by project ID (cached)
@@ -45,14 +47,38 @@ export async function createLabel(input: CreateLabelInput, userId: string) {
  * Update a label (invalidates cache)
  */
 export async function updateLabel(id: string, input: UpdateLabelInput, userId: string) {
-  return await labelCache.updateLabelCached(id, input, userId);
+  // Verify access by fetching the label first
+  const label = await findLabelById(id);
+  if (!label) {
+    throw new AppError(404, 'Label not found');
+  }
+
+  // Verify user is a member
+  const isMember = await projectCache.isProjectMemberCached(userId, label.projectId);
+  if (!isMember) {
+    throw new AppError(403, 'Not a member of this project');
+  }
+
+  return await labelCache.updateLabelCached(id, input);
 }
 
 /**
  * Delete a label (invalidates cache)
  */
 export async function deleteLabel(id: string, userId: string) {
-  return await labelCache.deleteLabelCached(id, userId);
+  // Verify access by fetching the label first
+  const label = await findLabelById(id);
+  if (!label) {
+    throw new AppError(404, 'Label not found');
+  }
+
+  // Verify user is a member
+  const isMember = await projectCache.isProjectMemberCached(userId, label.projectId);
+  if (!isMember) {
+    throw new AppError(403, 'Not a member of this project');
+  }
+
+  return await labelCache.deleteLabelCached(id);
 }
 
 /**
@@ -74,7 +100,6 @@ export async function addLabelToTask(taskId: string, labelId: string, userId: st
   await labelRepo.addLabelToTask(taskId, labelId);
 
   // Invalidate task cache
-  const { invalidateTask } = await import('../cache/cache.service');
   await invalidateTask(taskId);
 }
 
@@ -97,7 +122,6 @@ export async function removeLabelFromTask(taskId: string, labelId: string, userI
   await labelRepo.removeLabelFromTask(taskId, labelId);
 
   // Invalidate task cache
-  const { invalidateTask } = await import('../cache/cache.service');
   await invalidateTask(taskId);
 }
 
@@ -120,6 +144,5 @@ export async function setTaskLabels(taskId: string, labelIds: string[], userId: 
   await labelRepo.setTaskLabels(taskId, labelIds);
 
   // Invalidate task cache
-  const { invalidateTask } = await import('../cache/cache.service');
   await invalidateTask(taskId);
 }

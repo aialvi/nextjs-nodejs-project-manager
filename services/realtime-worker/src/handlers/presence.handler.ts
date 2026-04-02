@@ -45,9 +45,14 @@ export function getOnlineUsers(projectId: string): Set<string> {
  */
 export async function handleUserOnline(io: SocketIOServer, socket: Socket, data: PresenceEventPayload) {
   const { userId, userName, projectId } = data;
+
+  if (!projectId) {
+    return; // Cannot handle without a projectId
+  }
+
   const room = getProjectRoom(projectId);
 
-  trackUserOnline(userId, userName || '', projectId);
+  trackUserOnline(userId, userName ?? '', projectId);
 
   socket.join(room);
 
@@ -72,6 +77,11 @@ export async function handleUserOnline(io: SocketIOServer, socket: Socket, data:
  */
 export async function handleUserOffline(io: SocketIOServer, socket: Socket, data: PresenceEventPayload) {
   const { userId, projectId } = data;
+
+  if (!projectId) {
+    return; // Cannot handle without a projectId
+  }
+
   const room = getProjectRoom(projectId);
 
   trackUserOffline(userId, projectId);

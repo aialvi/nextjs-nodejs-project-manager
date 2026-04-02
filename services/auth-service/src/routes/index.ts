@@ -2,11 +2,12 @@
  * Routes index
  */
 
+import type { Router as ExpressRouter } from 'express';
 import { Router } from 'express';
 import { authRoutes } from './auth.routes';
 import { adminRoutes } from './admin.routes';
 
-const router = Router();
+const router: ExpressRouter = Router();
 
 // Health check
 router.get('/health', (req, res) => {

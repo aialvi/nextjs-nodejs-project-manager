@@ -2,14 +2,14 @@
  * Task service routes
  */
 
-import { Router } from 'express';
+import { Router, type Router as ExpressRouter } from 'express';
 import * as taskControllers from '../controllers/task.controller';
 import * as projectControllers from '../controllers/project.controller';
 import * as labelControllers from '../controllers/label.controller';
 import * as commentControllers from '../controllers/comment.controller';
 import { authenticate } from '../middleware/auth.middleware';
 
-const router = Router();
+const router: ExpressRouter = Router();
 
 /**
  * Health check

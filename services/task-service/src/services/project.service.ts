@@ -9,6 +9,14 @@ import * as labelRepo from '../repositories/label.repository';
 import { CreateProjectInput, UpdateProjectInput } from '../validators/task.validators';
 import { AppError } from '../utils/errorHandler';
 import { generateId } from '@project-manager/shared';
+import {
+  getProjectMemberRole,
+  getProjectMembers,
+} from '../repositories/project.repository';
+import {
+  invalidateProject,
+  invalidateUserProjects,
+} from '../cache/cache.service';
 
 /**
  * Get project by ID (cached)
@@ -76,9 +84,6 @@ export async function deleteProject(id: string, userId: string) {
  * Add member to project (invalidates cache)
  */
 export async function addMember(projectId: string, userId: string, role: string = 'MEMBER', requestUserId: string) {
-  const { getProjectMemberRole } = await import('../repositories/project.repository');
-  const { invalidateUserProjects } = await import('../cache/cache.service');
-
   // Verify requester has permission
   const requesterRole = await getProjectMemberRole(requestUserId, projectId);
   if (!requesterRole) {
@@ -104,7 +109,6 @@ export async function addMember(projectId: string, userId: string, role: string 
   const member = await projectRepo.addProjectMember(projectId, userId, role);
 
   // Invalidate project member cache and user's project list
-  const { invalidateProject } = await import('../cache/cache.service');
   await invalidateProject(projectId);
   await invalidateUserProjects(userId);
 
@@ -115,9 +119,6 @@ export async function addMember(projectId: string, userId: string, role: string 
  * Update member role (invalidates cache)
  */
 export async function updateMemberRole(projectId: string, userId: string, role: string, requestUserId: string) {
-  const { getProjectMemberRole, getProjectMembers } = await import('../repositories/project.repository');
-  const { invalidateProject } = await import('../cache/cache.service');
-
   // Verify requester has permission
   const requesterRole = await getProjectMemberRole(requestUserId, projectId);
   if (!requesterRole) {
@@ -135,7 +136,7 @@ export async function updateMemberRole(projectId: string, userId: string, role: 
     if (member === 'OWNER') {
       // Count owners
       const allMembers = await getProjectMembers(projectId);
-      const ownerCount = allMembers.filter(m => m.role === 'OWNER').length;
+      const ownerCount = allMembers.filter((m: { role: string }) => m.role === 'OWNER').length;
       if (ownerCount <= 1) {
         throw new AppError(400, 'Cannot remove or downgrade the last owner');
       }
@@ -159,9 +160,6 @@ export async function updateMemberRole(projectId: string, userId: string, role: 
  * Remove member from project (invalidates cache)
  */
 export async function removeMember(projectId: string, userId: string, requestUserId: string) {
-  const { getProjectMemberRole, getProjectMembers } = await import('../repositories/project.repository');
-  const { invalidateProject, invalidateUserProjects } = await import('../cache/cache.service');
-
   // Verify requester has permission
   const requesterRole = await getProjectMemberRole(requestUserId, projectId);
   if (!requesterRole) {
@@ -177,7 +175,7 @@ export async function removeMember(projectId: string, userId: string, requestUse
   const memberRole = await getProjectMemberRole(userId, projectId);
   if (memberRole === 'OWNER') {
     const allMembers = await getProjectMembers(projectId);
-    const ownerCount = allMembers.filter(m => m.role === 'OWNER').length;
+    const ownerCount = allMembers.filter((m: { role: string }) => m.role === 'OWNER').length;
     if (ownerCount <= 1) {
       throw new AppError(400, 'Cannot remove the last owner');
     }

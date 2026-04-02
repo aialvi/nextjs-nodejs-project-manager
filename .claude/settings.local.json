@@ -7,7 +7,14 @@
       "Bash(npm install:*)",
       "Bash(mkdir:*)",
       "Bash(ls:*)",
-      "Bash(cat:*)"
+      "Bash(cat:*)",
+      "Bash(pnpm run typecheck)",
+      "Bash(done:*)",
+      "Bash(pnpm run test:run:*)",
+      "Bash(pnpm run lint)",
+      "Bash(docker build:*)",
+      "Bash(pnpm run build)",
+      "Bash(npx tsc:*)"
     ]
   }
 }

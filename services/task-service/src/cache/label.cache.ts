@@ -7,9 +7,10 @@ import {
   createLabel as createLabelDb,
   updateLabel as updateLabelDb,
   deleteLabel as deleteLabelDb,
+  findLabelById,
 } from '../repositories/label.repository';
 import { cacheAside, invalidateProject } from './cache.service';
-import type { Label } from '../repositories/label.repository';
+import type { Label } from '@prisma/client';
 
 /**
  * Cache TTLs (in seconds)
@@ -45,7 +46,6 @@ export async function createLabelCached(data: any): Promise<Label> {
  * Update label and invalidate project cache
  */
 export async function updateLabelCached(id: string, data: any): Promise<Label> {
-  const { findLabelById } = await import('../repositories/label.repository');
   const existingLabel = await findLabelById(id);
   const label = await updateLabelDb(id, data);
 
@@ -61,7 +61,6 @@ export async function updateLabelCached(id: string, data: any): Promise<Label> {
  * Delete label and invalidate project cache
  */
 export async function deleteLabelCached(id: string): Promise<void> {
-  const { findLabelById } = await import('../repositories/label.repository');
   const label = await findLabelById(id);
 
   await deleteLabelDb(id);

@@ -4,6 +4,7 @@
  */
 
 import type { Request, Response, NextFunction } from 'express';
+
 import { createRedisClient, redisConfigSchema, getUserIp } from '@project-manager/shared';
 import { env } from '../config/env';
 
@@ -14,7 +15,7 @@ const redisConfig = redisConfigSchema.parse({
   REDIS_PASSWORD: env.REDIS_PASSWORD,
 });
 
-export const rateLimitRedis = createRedisClient(redisConfig, {
+export const rateLimitRedis: ReturnType<typeof createRedisClient> = createRedisClient(redisConfig, {
   keyPrefix: 'ratelimit:',
   lazyConnect: true,
 });
@@ -125,7 +126,7 @@ export function rateLimit(options: RateLimitOptions = {}) {
       // Generate key for rate limiting
       const key = keyGenerator
         ? keyGenerator(req)
-        : `${getUserIp(req.headers)}:${windowMs}`;
+        : `${getUserIp(req.headers as any)}:${windowMs}`;
 
       // Check rate limit
       const result = await checkRateLimit(key, maxRequests, windowMs);
@@ -181,7 +182,7 @@ export const authRateLimit = rateLimit({
   windowMs: env.RATE_LIMIT_WINDOW_MS,
   keyGenerator: (req) => {
     // Rate limit by IP for auth endpoints
-    return `auth:${getUserIp(req.headers)}`;
+    return `auth:${getUserIp(req.headers as any)}`;
   },
 });
 
@@ -201,7 +202,7 @@ export function userRateLimit(maxRequests: number = 100) {
     maxRequests,
     windowMs: env.RATE_LIMIT_WINDOW_MS,
     keyGenerator: (req) => {
-      const userId = (req as any).user?.userId || getUserIp(req.headers);
+      const userId = (req as any).user?.userId || getUserIp(req.headers as any);
       return `user:${userId}`;
     },
   });

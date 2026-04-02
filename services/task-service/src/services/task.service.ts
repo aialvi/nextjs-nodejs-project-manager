@@ -9,6 +9,8 @@ import * as labelRepo from '../repositories/label.repository';
 import * as projectRepo from '../repositories/project.repository';
 import { CreateTaskInput, UpdateTaskInput, ReorderTasksInput } from '../validators/task.validators';
 import { AppError } from '../utils/errorHandler';
+import { isProjectMemberCached } from '../cache/project.cache';
+import { invalidateTask, invalidateProject } from '../cache/cache.service';
 
 /**
  * Get task by ID (cached)
@@ -39,7 +41,6 @@ export async function getTasks(query: any, userId?: string) {
 
   // If userId provided, verify project access
   if (userId && parsedQuery.projectId) {
-    const { isProjectMemberCached } = await import('../cache/project.cache');
     const isMember = await isProjectMemberCached(userId, parsedQuery.projectId);
     if (!isMember) {
       throw new AppError(403, 'Not a member of this project');
@@ -53,8 +54,6 @@ export async function getTasks(query: any, userId?: string) {
  * Create a new task (invalidates cache)
  */
 export async function createTask(input: CreateTaskInput, userId: string) {
-  const { isProjectMemberCached } = await import('../cache/project.cache');
-
   // Verify user is a member of the project
   const isMember = await isProjectMemberCached(userId, input.projectId);
   if (!isMember) {
@@ -101,7 +100,6 @@ export async function createTask(input: CreateTaskInput, userId: string) {
   if (input.labelIds && input.labelIds.length > 0) {
     await labelRepo.setTaskLabels(task.id, input.labelIds);
     // Invalidate task cache to refetch with labels
-    const { invalidateTask } = await import('../cache/cache.service');
     await invalidateTask(task.id);
     return await taskCache.findTaskByIdCached(task.id);
   }
@@ -118,8 +116,6 @@ export async function updateTask(id: string, input: UpdateTaskInput, userId: str
   if (!existingTask) {
     throw new AppError(404, 'Task not found');
   }
-
-  const { isProjectMemberCached } = await import('../cache/project.cache');
 
   // Verify user is a member of the project
   const isMember = await isProjectMemberCached(userId, existingTask.projectId);
@@ -174,8 +170,6 @@ export async function updateTask(id: string, input: UpdateTaskInput, userId: str
 export async function updateTaskStatus(id: string, status: string, userId: string) {
   const task = await getTask(id);
 
-  const { isProjectMemberCached } = await import('../cache/project.cache');
-
   // Verify user is a member of the project
   const isMember = await isProjectMemberCached(userId, task.projectId);
   if (!isMember) {
@@ -193,8 +187,6 @@ export async function reorderTasks(input: ReorderTasksInput, userId: string) {
   const taskIds = input.tasks.map(t => t.id);
   const tasks = await Promise.all(taskIds.map(id => taskCache.findTaskByIdCached(id)));
 
-  const { isProjectMemberCached } = await import('../cache/project.cache');
-
   for (const task of tasks) {
     if (!task) {
       throw new AppError(404, 'One or more tasks not found');
@@ -209,9 +201,8 @@ export async function reorderTasks(input: ReorderTasksInput, userId: string) {
   await taskRepo.reorderTasks(input.tasks);
 
   // Invalidate all affected projects
-  const projectIds = new Set(tasks.map(t => t.projectId));
+  const projectIds = new Set(tasks.filter(t => t !== null).map(t => t!.projectId));
   for (const projectId of projectIds) {
-    const { invalidateProject } = await import('../cache/cache.service');
     await invalidateProject(projectId);
   }
 
@@ -223,8 +214,6 @@ export async function reorderTasks(input: ReorderTasksInput, userId: string) {
  */
 export async function deleteTask(id: string, userId: string) {
   const task = await getTask(id);
-
-  const { isProjectMemberCached } = await import('../cache/project.cache');
 
   // Verify user is a member of the project
   const isMember = await isProjectMemberCached(userId, task.projectId);
@@ -239,8 +228,6 @@ export async function deleteTask(id: string, userId: string) {
  * Get task counts by status for a project (cached)
  */
 export async function getTaskCounts(projectId: string, userId: string) {
-  const { isProjectMemberCached } = await import('../cache/project.cache');
-
   // Verify user is a member of the project
   const isMember = await isProjectMemberCached(userId, projectId);
   if (!isMember) {

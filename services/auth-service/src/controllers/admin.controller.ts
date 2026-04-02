@@ -10,16 +10,18 @@ import {
   requireRole,
   requireProjectRole,
 } from '../middleware/rbac.middleware';
-import { UserRole, ProjectRole } from '@project-manager/shared';
+import { UserRole, ProjectRole } from '@prisma/client';
 import { z } from 'zod';
-import * as seed from '../seeds/seed';
+import { seed } from '../seeds/seed.js';
 import {
   addProjectMember,
   updateProjectMemberRole,
   removeProjectMember,
   getProjectMembers,
   getUserProjects,
-} from '../services/project.service';
+  getUserProjectRole,
+} from '../services/project.service.js';
+import { invalidateUserCaches } from '../services/session.service.js';
 
 /**
  * POST /admin/seed
@@ -82,7 +84,7 @@ export const updateUserRoleController = asyncHandler(async (req: AuthenticatedRe
 
   const updatedUser = await prisma.user.update({
     where: { id: userId },
-    data: { role: input.role },
+    data: { role: input.role as any },
     select: {
       id: true,
       email: true,
@@ -92,8 +94,6 @@ export const updateUserRoleController = asyncHandler(async (req: AuthenticatedRe
     },
   });
 
-  // Invalidate user's session cache
-  const { invalidateUserCaches } = await import('../services/session.service');
   await invalidateUserCaches(userId);
 
   res.status(200).json({
@@ -153,7 +153,7 @@ export const addProjectMemberController = asyncHandler(async (req: Authenticated
   const input = schema.parse(req.body);
 
   // Verify requester has admin or owner role in project
-  const requesterRole = await getProjectRole(req.user.userId, projectId);
+  const requesterRole = await getUserProjectRole(req.user.userId, projectId);
 
   if (
     requesterRole !== ProjectRole.OWNER &&
@@ -170,8 +170,6 @@ export const addProjectMemberController = asyncHandler(async (req: Authenticated
 
   const membership = await addProjectMember(projectId, input.userId, input.role);
 
-  // Invalidate project membership cache
-  const { invalidateUserCaches } = await import('../services/session.service');
   await invalidateUserCaches(input.userId);
 
   res.status(201).json({
@@ -197,7 +195,7 @@ export const updateProjectMemberController = asyncHandler(async (req: Authentica
   const input = schema.parse(req.body);
 
   // Verify requester has owner or admin role
-  const requesterRole = await getProjectRole(req.user.userId, projectId);
+  const requesterRole = await getUserProjectRole(req.user.userId, projectId);
 
   if (
     requesterRole !== ProjectRole.OWNER &&
@@ -220,7 +218,7 @@ export const updateProjectMemberController = asyncHandler(async (req: Authentica
     });
 
     if (ownerCount <= 1) {
-      const memberRole = await getProjectRole(userId, projectId);
+      const memberRole = await getUserProjectRole(userId, projectId);
       if (memberRole === ProjectRole.OWNER) {
         throw new AppError(400, 'Cannot remove or downgrade the last owner');
       }
@@ -234,8 +232,6 @@ export const updateProjectMemberController = asyncHandler(async (req: Authentica
 
   const membership = await updateProjectMemberRole(projectId, userId, input.role);
 
-  // Invalidate member's cache
-  const { invalidateUserCaches } = await import('../services/session.service');
   await invalidateUserCaches(userId);
 
   res.status(200).json({
@@ -256,7 +252,7 @@ export const removeProjectMemberController = asyncHandler(async (req: Authentica
   const { projectId, userId } = req.params;
 
   // Verify requester has owner or admin role
-  const requesterRole = await getProjectRole(req.user.userId, projectId);
+  const requesterRole = await getUserProjectRole(req.user.userId, projectId);
 
   if (
     requesterRole !== ProjectRole.OWNER &&
@@ -278,7 +274,7 @@ export const removeProjectMemberController = asyncHandler(async (req: Authentica
   });
 
   if (ownerCount <= 1) {
-    const memberRole = await getProjectRole(userId, projectId);
+    const memberRole = await getUserProjectRole(userId, projectId);
     if (memberRole === ProjectRole.OWNER) {
       throw new AppError(400, 'Cannot remove the last owner');
     }
@@ -286,8 +282,6 @@ export const removeProjectMemberController = asyncHandler(async (req: Authentica
 
   await removeProjectMember(projectId, userId);
 
-  // Invalidate member's cache
-  const { invalidateUserCaches } = await import('../services/session.service');
   await invalidateUserCaches(userId);
 
   res.status(200).json({
@@ -308,7 +302,7 @@ export const getProjectMembersController = asyncHandler(async (req: Authenticate
   const { projectId } = req.params;
 
   // Verify user is a member
-  const isMember = await getProjectRole(req.user.userId, projectId);
+  const isMember = await getUserProjectRole(req.user.userId, projectId);
 
   if (!isMember && req.user.role !== UserRole.ADMIN) {
     throw new AppError(403, 'Not a member of this project');

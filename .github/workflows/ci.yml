@@ -48,6 +48,10 @@ jobs:
         run: |
           pnpm install
 
+      - name: Build shared package
+        working-directory: packages/shared
+        run: pnpm run build
+
       - name: Type check ${{ matrix.service }}
         working-directory: services/${{ matrix.service }}
         run: pnpm run typecheck || npm run typecheck

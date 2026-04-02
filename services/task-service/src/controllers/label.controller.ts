@@ -7,6 +7,8 @@ import { asyncHandler } from '../utils/errorHandler';
 import type { AuthenticatedRequest } from '../middleware/auth.middleware';
 import * as labelService from '../services/label.service';
 import { createLabelSchema, updateLabelSchema } from '../validators/task.validators';
+import { findLabelById } from '../repositories/label.repository';
+import { isProjectMember } from '../repositories/project.repository';
 
 /**
  * GET /labels - Get labels by project
@@ -33,7 +35,6 @@ export const getLabelController = asyncHandler(async (req: AuthenticatedRequest,
     throw new Error('Authentication required');
   }
 
-  const { findLabelById } = await import('../repositories/label.repository');
   const label = await findLabelById(req.params.id);
 
   if (!label) {
@@ -44,7 +45,6 @@ export const getLabelController = asyncHandler(async (req: AuthenticatedRequest,
   }
 
   // Verify access
-  const { isProjectMember } = await import('../repositories/project.repository');
   const hasAccess = await isProjectMember(req.user.userId, label.projectId);
   if (!hasAccess) {
     return res.status(403).json({

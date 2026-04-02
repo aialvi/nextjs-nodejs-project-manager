@@ -31,7 +31,7 @@ const redis = createRedisClient(redisConfig, { keyPrefix: "notifications:" });
 /**
  * Send email notification
  */
-async function sendEmail(to: string, subject: string, html: string, text: string) {
+async function sendEmailNotification(to: string, subject: string, html: string, text: string) {
   try {
     const info = await transporter.sendMail({
       from: process.env.SMTP_FROM || `"${process.env.APP_NAME || "Project Manager"}" <notifications@example.com>`,
@@ -142,7 +142,7 @@ export async function processNotificationJob(job: Job<NotificationJobData>) {
     const email = await getUserEmail(notification.userId);
     if (email) {
       const template = getEmailTemplate(notification);
-      const emailResult = await sendEmail(email, template.subject, template.html, template.text);
+      const emailResult = await sendEmailNotification(email, template.subject, template.html, template.text);
       results.email = emailResult;
     } else {
       console.warn(`[NotificationWorker] No email found for user ${notification.userId}`);

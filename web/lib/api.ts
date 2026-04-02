@@ -144,7 +144,7 @@ export class ApiClient {
   async login(email: string, password: string) {
     const response = await this.post<{
       access_token: string;
-      user: { id: string; email: string; name: string };
+      user: { id: string; email: string; name: string | null; role: "admin" | "member" | "viewer" };
     }>("/auth/login", { email, password });
     return response;
   }

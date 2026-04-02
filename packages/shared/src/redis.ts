@@ -97,7 +97,7 @@ export function createRedisClient(
     // Silent close
   });
 
-  redis.on('reconnecting', (ms) => {
+  redis.on('reconnecting', (ms: number) => {
     // Silent reconnecting
   });
 
@@ -291,6 +291,10 @@ export class RedisPubSub {
       }
     });
 
-    await subscriber.subscribe(channels);
+    if (Array.isArray(channels)) {
+      await subscriber.subscribe(...channels);
+    } else {
+      await subscriber.subscribe(channels);
+    }
   }
 }

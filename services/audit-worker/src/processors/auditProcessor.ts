@@ -46,7 +46,7 @@ async function writeActivityLog(audit: AuditData): Promise<void> {
         action: audit.action,
         userId: audit.userId,
         projectId: audit.projectId || null,
-        changes: audit.changes || null,
+        changes: (audit.changes as any) ?? undefined,
       },
     });
 

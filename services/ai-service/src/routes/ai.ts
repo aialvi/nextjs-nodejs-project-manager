@@ -1,4 +1,5 @@
 import { Router } from "express";
+import type { Router as ExpressRouter } from "express";
 import { z } from "zod";
 import {
   generateDescription,
@@ -7,7 +8,7 @@ import {
   streamSuggestSubtasks,
 } from "../providers/claude";
 
-const router = Router();
+const router: ExpressRouter = Router();
 
 // Validation schemas
 const generateDescriptionSchema = z.object({

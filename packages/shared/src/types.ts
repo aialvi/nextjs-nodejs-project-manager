@@ -26,11 +26,19 @@ export enum TaskPriority {
   NO_PRIORITY = 'no_priority'
 }
 
-// JWT payload structure
+// Project roles
+export enum ProjectRole {
+  OWNER = 'OWNER',
+  ADMIN = 'ADMIN',
+  MEMBER = 'MEMBER',
+  VIEWER = 'VIEWER'
+}
+
 export interface JwtPayload {
   userId: string;
   email: string;
   role: UserRole;
+  tokenId?: string;
   iat?: number;
   exp?: number;
 }

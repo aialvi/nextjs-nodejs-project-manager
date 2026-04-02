@@ -2,7 +2,14 @@
  * Task cache - Cached task operations
  */
 
-import { findTaskById as findTaskByIdDb, findTasksByProjectId as findTasksByProjectIdDb, createTask as createTaskDb, updateTask as updateTaskDb, deleteTask as deleteTaskDb } from '../repositories/task.repository';
+import {
+  findTaskById as findTaskByIdDb,
+  findTasksByProjectId as findTasksByProjectIdDb,
+  createTask as createTaskDb,
+  updateTask as updateTaskDb,
+  deleteTask as deleteTaskDb,
+  countTasksByStatus,
+} from '../repositories/task.repository';
 import { cacheAside, invalidateProject, invalidateTask, setCache } from './cache.service';
 import type { TaskWithRelations } from '../repositories/task.repository';
 
@@ -73,11 +80,13 @@ export async function updateTaskCached(id: string, data: any): Promise<TaskWithR
   await invalidateTask(id);
 
   // Invalidate project caches
-  await invalidateProject(existingTask.projectId);
+  if (existingTask) {
+    await invalidateProject(existingTask.projectId);
 
-  // If project changed, invalidate old project too
-  if (data.projectId && data.projectId !== existingTask.projectId) {
-    await invalidateProject(data.projectId);
+    // If project changed, invalidate old project too
+    if (data.projectId && data.projectId !== existingTask.projectId) {
+      await invalidateProject(data.projectId);
+    }
   }
 
   return task;
@@ -92,7 +101,9 @@ export async function deleteTaskCached(id: string): Promise<void> {
 
   // Invalidate caches
   await invalidateTask(id);
-  await invalidateProject(task.projectId);
+  if (task) {
+    await invalidateProject(task.projectId);
+  }
 }
 
 /**
@@ -102,10 +113,7 @@ export async function getTaskCountsCached(projectId: string): Promise<Record<str
   return await cacheAside(
     `project:${projectId}:counts`,
     CACHE_TTL.TASK_COUNTS,
-    async () => {
-      const { countTasksByStatus } = await import('../repositories/task.repository');
-      return await countTasksByStatus(projectId);
-    }
+    () => countTasksByStatus(projectId)
   );
 }
 
@@ -114,7 +122,6 @@ export async function getTaskCountsCached(projectId: string): Promise<Record<str
  */
 export async function warmProjectCache(projectId: string): Promise<void> {
   // Preload task counts
-  const { countTasksByStatus } = await import('../repositories/task.repository');
   const counts = await countTasksByStatus(projectId);
   await setCache(`project:${projectId}:counts`, counts, CACHE_TTL.TASK_COUNTS);
 

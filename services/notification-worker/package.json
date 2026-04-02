@@ -11,11 +11,13 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@project-manager/shared": "*",
+    "@project-manager/shared": "workspace:*",
     "bullmq": "^5.1.8",
     "nodemailer": "^6.9.9"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "@types/nodemailer": "^6.4.14",
     "tsx": "^4.7.0",
     "typescript": "^5.3.3"

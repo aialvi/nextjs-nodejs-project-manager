@@ -2,7 +2,7 @@
  * Express app setup for api-gateway
  */
 
-import express, { type Request, type Response, type NextFunction } from 'express';
+import express, { type Request, type Response, type NextFunction, type Application } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { router } from './routes';
@@ -15,7 +15,7 @@ import {
   rateLimitCounter,
 } from './metrics/prometheus';
 
-const app = express();
+const app: Application = express();
 
 // Security middleware
 app.use(helmet());
@@ -65,7 +65,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 });
 
 // Logging middleware
-app.use((req: Request, _res: Response, next: NextFunction) => {
+app.use((req: Request, res: Response, next: NextFunction) => {
   const start = Date.now();
   res.on('finish', () => {
     const duration = Date.now() - start;

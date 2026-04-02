@@ -116,7 +116,6 @@ export function ProjectBoard({ projectId }: ProjectBoardProps) {
       {isAIOpen && (
         <div className="fixed right-0 top-0 h-full w-80 z-40">
           <AIAssistantPanel
-            projectId={projectId}
             projectDescription={project.description || undefined}
             tasks={tasks ?? []}
             onClose={() => setIsAIOpen(false)}

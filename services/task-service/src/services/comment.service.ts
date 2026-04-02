@@ -4,6 +4,7 @@
 
 import * as commentRepo from '../repositories/comment.repository';
 import * as projectRepo from '../repositories/project.repository';
+import { findTaskById } from '../repositories/task.repository';
 import { CreateCommentInput, UpdateCommentInput } from '../validators/task.validators';
 import { AppError } from '../utils/errorHandler';
 
@@ -12,7 +13,6 @@ import { AppError } from '../utils/errorHandler';
  */
 export async function getComments(taskId: string, userId: string, options: { limit?: number; offset?: number } = {}) {
   // Verify user has access to the task
-  const { findTaskById } = await import('../repositories/task.repository');
   const task = await findTaskById(taskId);
   if (!task) {
     throw new AppError(404, 'Task not found');
@@ -36,7 +36,6 @@ export async function getComment(id: string, userId: string) {
   }
 
   // Verify user has access to the task
-  const { findTaskById } = await import('../repositories/task.repository');
   const task = await findTaskById(comment.taskId);
   if (!task) {
     throw new AppError(404, 'Task not found');
@@ -55,7 +54,6 @@ export async function getComment(id: string, userId: string) {
  */
 export async function createComment(input: CreateCommentInput, userId: string) {
   // Verify user has access to the task
-  const { findTaskById } = await import('../repositories/task.repository');
   const task = await findTaskById(input.taskId);
   if (!task) {
     throw new AppError(404, 'Task not found');
@@ -67,8 +65,12 @@ export async function createComment(input: CreateCommentInput, userId: string) {
   }
 
   return await commentRepo.createComment({
-    taskId: input.taskId,
-    userId,
+    task: {
+      connect: { id: input.taskId },
+    },
+    user: {
+      connect: { id: userId },
+    },
     content: input.content,
   });
 }

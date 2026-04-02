@@ -7,7 +7,7 @@ export default async function DashboardPage() {
   const queryClient = getQueryClient();
 
   // Prefetch projects data server-side
-  await queryClient.prefetchQuery(projectsQueryOptions());
+  await queryClient.prefetchQuery(projectsQueryOptions);
 
   const dehydratedState = dehydrate(queryClient);
 

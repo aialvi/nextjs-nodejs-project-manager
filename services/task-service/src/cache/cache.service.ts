@@ -16,7 +16,7 @@ const redisConfig = redisConfigSchema.parse({
 export const cacheRedis = createRedisClient(redisConfig, {
   keyPrefix: 'task:',
   lazyConnect: true,
-});
+}) as ReturnType<typeof createRedisClient>;
 
 // Ensure connection
 let isConnected = false;

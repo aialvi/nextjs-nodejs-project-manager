@@ -17,7 +17,8 @@ model User {
   updatedAt DateTime @updatedAt
 
   projectMemberships ProjectMember[]
-  assignedTasks      Task[]
+  assignedTasks      Task[] @relation("TaskAssignee")
+  comments           Comment[]
 
   @@map("users")
 }

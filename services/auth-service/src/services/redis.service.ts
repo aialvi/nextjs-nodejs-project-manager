@@ -14,7 +14,7 @@ const redisConfig = redisConfigSchema.parse({
 });
 
 // Create Redis client
-export const redisClient = createRedisClient(redisConfig, {
+export const redisClient: ReturnType<typeof createRedisClient> = createRedisClient(redisConfig, {
   keyPrefix: 'auth:',
   lazyConnect: true,
 });

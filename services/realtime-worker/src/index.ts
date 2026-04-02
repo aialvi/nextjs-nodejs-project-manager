@@ -14,6 +14,11 @@ async function main() {
 
   const server = getHttpServer();
 
+  if (!server) {
+    console.error('[Realtime Worker] Failed to create HTTP server');
+    process.exit(1);
+  }
+
   server.listen(env.PORT, () => {
     console.log(`[Realtime Worker] Listening on port ${env.PORT}`);
     console.log(`[Realtime Worker] Environment: ${env.NODE_ENV}`);

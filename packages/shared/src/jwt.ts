@@ -16,7 +16,7 @@ export function generateToken(
   secret: string,
   expiresIn: string | number
 ): string {
-  return jwt.sign(payload, secret, { expiresIn });
+  return jwt.sign(payload, secret, { expiresIn: expiresIn as any });
 }
 
 /**

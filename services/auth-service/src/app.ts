@@ -14,7 +14,7 @@ import {
   httpRequestDuration,
 } from './metrics/prometheus';
 
-const app = express();
+const app: express.Application = express();
 
 // Security middleware
 app.use(helmet());
@@ -60,7 +60,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 });
 
 // Logging middleware
-app.use((req: Request, _res: Response, next: NextFunction) => {
+app.use((req: Request, res: Response, next: NextFunction) => {
   const start = Date.now();
   res.on('finish', () => {
     const duration = Date.now() - start;

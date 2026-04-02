@@ -8,6 +8,7 @@
 import { app } from './app';
 import { env } from './config/env';
 import { cacheRedis } from './cache/cache.service';
+import { getPrisma } from './repositories/task.repository';
 
 async function main() {
   // Connect to Redis for caching
@@ -32,7 +33,6 @@ async function main() {
       console.log('[Task Service] HTTP server closed');
 
       // Disconnect Prisma
-      const { getPrisma } = await import('./repositories/task.repository');
       const prisma = getPrisma();
       await prisma.$disconnect();
       console.log('[Task Service] Database connection closed');

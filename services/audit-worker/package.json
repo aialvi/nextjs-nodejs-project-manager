@@ -11,13 +11,15 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@project-manager/shared": "*",
     "@prisma/client": "^5.9.1",
+    "@project-manager/shared": "workspace:*",
     "bullmq": "^5.1.8",
     "express": "^4.18.2",
     "prom-client": "^15.1.0"
   },
   "devDependencies": {
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.6",
     "tsx": "^4.7.0",
     "typescript": "^5.3.3"
   }

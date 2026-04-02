@@ -2,6 +2,7 @@
  * Admin and project management routes
  */
 
+import type { Router as ExpressRouter } from 'express';
 import { Router } from 'express';
 import {
   seedDatabaseController,
@@ -16,7 +17,7 @@ import {
 import { authenticate, AuthenticatedRequest } from '../middleware/auth.middleware';
 import { requireAdmin, requireProjectRole } from '../middleware/rbac.middleware';
 
-const router = Router();
+const router: ExpressRouter = Router();
 
 /**
  * Admin routes (require admin role)

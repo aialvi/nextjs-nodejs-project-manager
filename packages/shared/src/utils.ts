@@ -7,7 +7,7 @@ import { z } from 'zod';
 /**
  * Environment variable schema validator factory
  */
-export function createEnvSchema<T extends z.ZodRawShape>(shape: T) {
+export function createEnvSchema(shape: any) {
   return z.object(shape).refine((data) => {
     // Check for required keys at runtime
     for (const [key, value] of Object.entries(data)) {

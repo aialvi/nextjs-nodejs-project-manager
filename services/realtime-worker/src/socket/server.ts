@@ -4,10 +4,10 @@
 
 import { createServer } from 'http';
 import { Server as SocketIOServer } from 'socket.io';
-import { createClient } from '@socket.io/redis-adapter';
-import { createClient as createRedisClient } from 'ioredis';
+import { createAdapter } from '@socket.io/redis-adapter';
+import Redis from 'ioredis';
 import { env } from '../config/env';
-import { authenticateSocket, AuthenticatedSocket } from '../middleware/socket.middleware';
+import { authenticateSocket, AuthenticatedSocket, validateProjectRoom } from '../middleware/socket.middleware';
 import { getProjectRoom, getTaskRoom } from '../socket/rooms';
 import * as taskHandlers from '../handlers/task.handler';
 import * as projectHandlers from '../handlers/project.handler';
@@ -24,16 +24,15 @@ export function createIOServer(): SocketIOServer {
   const httpServer = createServer();
 
   // Create Redis adapter for multi-instance scaling
-  const redisClient = createRedisClient({
+  const pubClient = new Redis({
     host: env.REDIS_HOST,
     port: env.REDIS_PORT,
     password: env.REDIS_PASSWORD || undefined,
   });
 
-  const subClient = redisClient.duplicate();
-  const pubClient = redisClient.duplicate();
+  const subClient = pubClient.duplicate();
 
-  const adapter = createClient({ pubClient, subClient });
+  const adapter = createAdapter(pubClient, subClient);
 
   // Create Socket.io server
   io = new SocketIOServer(httpServer, {
@@ -53,7 +52,9 @@ export function createIOServer(): SocketIOServer {
 
   // Connection handler
   io.on('connection', (socket: AuthenticatedSocket) => {
-    const { userId, email, role } = socket;
+    const userId = socket.userId || '';
+    const email = socket.email || '';
+    const role = socket.role || '';
 
     console.log(`[Realtime Worker] User connected: ${userId} (${email})`);
 
@@ -71,18 +72,24 @@ export function createIOServer(): SocketIOServer {
       const { projectId } = data;
 
       try {
-        const { validateProjectRoom } = await import('../middleware/socket.middleware');
-        await validateProjectRoom(socket, projectId, async () => {
+        await validateProjectRoom(socket, projectId, (err?: Error) => {
+          if (err) {
+            socket.emit('error', { message: err.message, event: 'join_project' });
+            return;
+          }
+
           const room = getProjectRoom(projectId);
           socket.join(room);
 
-          presenceHandlers.handleUserOnline(io, socket, {
-            type: SocketEventType.USER_ONLINE,
-            userId,
-            userName: email,
-            projectId,
-            timestamp: new Date().toISOString(),
-          });
+          if (io) {
+            presenceHandlers.handleUserOnline(io, socket, {
+              type: SocketEventType.USER_ONLINE,
+              userId,
+              userName: email ?? '',
+              projectId,
+              timestamp: new Date().toISOString(),
+            });
+          }
 
           socket.emit('joined_project', { projectId, timestamp: new Date().toISOString() });
         });
@@ -96,12 +103,14 @@ export function createIOServer(): SocketIOServer {
       const { projectId } = data;
       const room = getProjectRoom(projectId);
 
-      presenceHandlers.handleUserOffline(io, socket, {
-        type: SocketEventType.USER_OFFLINE,
-        userId,
-        projectId,
-        timestamp: new Date().toISOString(),
-      });
+      if (io) {
+        presenceHandlers.handleUserOffline(io, socket, {
+          type: SocketEventType.USER_OFFLINE,
+          userId,
+          projectId,
+          timestamp: new Date().toISOString(),
+        });
+      }
 
       socket.leave(room);
       socket.emit('left_project', { projectId, timestamp: new Date().toISOString() });
@@ -132,7 +141,9 @@ export function createIOServer(): SocketIOServer {
 
     // Handle typing indicator
     socket.on('typing', async (data: { projectId: string; taskId?: string }) => {
-      await presenceHandlers.handleTyping(io, socket, data);
+      if (io) {
+        await presenceHandlers.handleTyping(io, socket, data);
+      }
     });
 
     // Handle disconnect
@@ -146,7 +157,7 @@ export function createIOServer(): SocketIOServer {
       // Leave all project rooms
       const rooms = Array.from(socket.rooms);
       for (const room of rooms) {
-        if (room.startsWith('project:')) {
+        if (room.startsWith('project:') && io) {
           presenceHandlers.handleUserOffline(io, socket, {
             type: SocketEventType.USER_OFFLINE,
             userId,

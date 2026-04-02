@@ -2,19 +2,20 @@
  * API Gateway routes
  */
 
-import { Router } from 'express';
+import { Router, Request, Response } from 'express';
 import { asyncHandler } from '../utils/errorHandler';
 import { serviceProxies, checkServiceHealth } from '../proxy/serviceProxy';
+import { env } from '../config/env';
 import { authenticate, optionalAuthenticate } from '../middleware/authProxy';
 import { authRateLimit, apiRateLimit, userRateLimit } from '../middleware/rateLimiter';
 
-const router = Router();
+const router: Router = Router();
 
 /**
  * GET /health - Gateway health check with service status
  */
-router.get('/health', asyncHandler(async (req, res) => {
-  const { env } = await import('../config/env');
+router.get('/health', asyncHandler(async (req: Request, res: Response) => {
+
   const checks = await Promise.allSettled([
     checkServiceHealth(env.AUTH_SERVICE_URL),
     checkServiceHealth(env.TASK_SERVICE_URL),
@@ -118,7 +119,7 @@ router.post('/api/ai/suggest-subtasks', authenticate, userRateLimit(10), service
 /**
  * Metrics endpoint (for Prometheus scraping)
  */
-router.get('/metrics', asyncHandler(async (req, res) => {
+router.get('/metrics', asyncHandler(async (req: Request, res: Response) => {
   // TODO: Implement actual metrics collection
   res.set('Content-Type', 'text/plain');
   res.send('# Metrics endpoint - to be implemented\n');

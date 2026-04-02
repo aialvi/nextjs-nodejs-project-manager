@@ -2,7 +2,7 @@
  * Express app setup for task-service
  */
 
-import express, { type Request, type Response, type NextFunction } from 'express';
+import express, { type Request, type Response, type NextFunction, type Express } from 'express';
 import helmet from 'helmet';
 import cors from 'cors';
 import { router } from './routes';
@@ -14,7 +14,7 @@ import {
   httpRequestDuration,
 } from './metrics/prometheus';
 
-const app = express();
+const app: Express = express();
 
 // Security middleware
 app.use(helmet());

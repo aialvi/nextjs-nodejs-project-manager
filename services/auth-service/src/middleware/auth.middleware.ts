@@ -14,6 +14,11 @@ export interface AuthenticatedRequest extends Request {
     role: string;
     tokenId: string;
   };
+  services?: {
+    auth?: {
+      getUserById: (userId: string) => Promise<ReturnType<typeof import('../services/auth.service').getUserById>>;
+    };
+  };
 }
 
 /**

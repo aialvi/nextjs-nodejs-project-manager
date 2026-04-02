@@ -6,6 +6,7 @@
  */
 
 import express, { type Request, type Response, type NextFunction } from "express";
+import type { Express } from "express";
 import helmet from "helmet";
 import cors from "cors";
 import aiRoutes from "./routes/ai";
@@ -16,7 +17,7 @@ import {
   httpRequestDuration,
 } from "./metrics/prometheus";
 
-const app = express();
+const app: Express = express();
 const PORT = process.env.PORT || 3003;
 
 // Security middleware
@@ -66,7 +67,7 @@ app.use((req: Request, res: Response, next: NextFunction) => {
 });
 
 // Request logging
-app.use((req: Request, _res: Response, next: NextFunction) => {
+app.use((req: Request, res: Response, next: NextFunction) => {
   const start = Date.now();
   res.on("finish", () => {
     const duration = Date.now() - start;

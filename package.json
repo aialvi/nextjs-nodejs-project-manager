@@ -3,11 +3,6 @@
   "version": "1.0.0",
   "private": true,
   "description": "Production-grade microservices project management tool",
-  "workspaces": [
-    "packages/shared",
-    "services/*",
-    "web"
-  ],
   "scripts": {
     "build": "npm run build --workspaces --if-present",
     "dev": "docker-compose up -d && npm run dev:services && npm run dev:web",
@@ -15,7 +10,7 @@
     "dev:web": "npm run dev --workspace=web",
     "clean": "rm -rf node_modules **/node_modules **/dist",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "lint": "eslint . --ext .ts,.tsx",
+    "lint": "pnpm --filter web lint",
     "test": "npm run test --workspaces --if-present"
   },
   "devDependencies": {

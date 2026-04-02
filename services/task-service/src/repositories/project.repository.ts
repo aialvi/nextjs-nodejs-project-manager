@@ -172,7 +172,7 @@ export async function addProjectMember(
   role: string = 'MEMBER'
 ) {
   return await getPrisma().projectMember.create({
-    data: { projectId, userId, role },
+    data: { projectId, userId, role: role as any },
     include: {
       user: { select: { id: true, name: true, email: true } },
     },
@@ -191,7 +191,7 @@ export async function updateProjectMemberRole(
     where: {
       userId_projectId: { userId, projectId },
     },
-    data: { role },
+    data: { role: role as any },
   });
 }
 

@@ -5,7 +5,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { AuthenticatedRequest } from './auth.middleware';
-import { UserRole, ProjectRole } from '@project-manager/shared';
+import { UserRole, ProjectRole } from '@prisma/client';
 import { AppError } from '../utils/errorHandler';
 
 /**
@@ -162,7 +162,7 @@ export function requireProjectRole(options: ProjectRoleCheckOptions = {}) {
     }
 
     // Import here to avoid circular dependency
-    const { getUserProjectRole } = await import('../services/project.service');
+    const { getUserProjectRole } = await import('../services/project.service.js');
 
     // Check if user is member of the project
     const projectRole = await getUserProjectRole(req.user.userId, projectId);
