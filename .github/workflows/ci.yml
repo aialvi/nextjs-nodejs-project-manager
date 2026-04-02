@@ -1,0 +1,195 @@
+name: CI
+
+on:
+  push:
+    branches: [master, main, develop]
+  pull_request:
+    branches: [master, main, develop]
+
+env:
+  NODE_VERSION: "20"
+  POSTGRES_USER: projectmanager
+  POSTGRES_PASSWORD: projectmanager_pass
+  POSTGRES_DB: projectmanager_test
+  REDIS_PASSWORD: redis_pass
+
+jobs:
+  # Type check all TypeScript services
+  typecheck:
+    name: Type Check
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - task-service
+          - ai-service
+          - realtime-worker
+          - notification-worker
+          - audit-worker
+          - web
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Setup workspace
+        working-directory: ./
+        run: |
+          pnpm install
+
+      - name: Type check ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
+        run: pnpm run typecheck || npm run typecheck
+
+  # Run tests
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    needs: typecheck
+    strategy:
+      matrix:
+        service:
+          - auth-service
+          - task-service
+          - ai-service
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: ${{ env.POSTGRES_USER }}
+          POSTGRES_PASSWORD: ${{ env.POSTGRES_PASSWORD }}
+          POSTGRES_DB: ${{ env.POSTGRES_DB }}
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
+      redis:
+        image: redis:7-alpine
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 6379:6379
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Setup workspace
+        run: |
+          pnpm install
+
+      - name: Run tests for ${{ matrix.service }}
+        working-directory: services/${{ matrix.service }}
+        env:
+          DATABASE_URL: postgresql://${{ env.POSTGRES_USER }}:${{ env.POSTGRES_PASSWORD }}@localhost:5432/${{ env.POSTGRES_DB }}
+          REDIS_HOST: localhost
+          REDIS_PORT: 6379
+          REDIS_PASSWORD: ${{ env.REDIS_PASSWORD }}
+          JWT_ACCESS_SECRET: test_access_secret
+          JWT_REFRESH_SECRET: test_refresh_secret
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: pnpm run test:run || npm run test:run
+
+  # Lint web frontend
+  lint-web:
+    name: Lint Web
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v2
+        with:
+          version: 8
+
+      - name: Install dependencies
+        working-directory: ./web
+        run: pnpm install
+
+      - name: Lint
+        working-directory: ./web
+        run: pnpm run lint || npx eslint . --max-warnings 0
+
+  # Build Docker images
+  build-images:
+    name: Build Docker Images
+    runs-on: ubuntu-latest
+    needs: [test, lint-web]
+    strategy:
+      matrix:
+        service:
+          - api-gateway
+          - auth-service
+          - task-service
+          - ai-service
+          - realtime-worker
+          - notification-worker
+          - audit-worker
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build ${{ matrix.service }}
+        uses: docker/build-push-action@v5
+        with:
+          context: ./services/${{ matrix.service }}
+          push: false
+          tags: project-manager/${{ matrix.service }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Build web Docker image
+  build-web:
+    name: Build Web Docker Image
+    runs-on: ubuntu-latest
+    needs: [test, lint-web]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build web
+        uses: docker/build-push-action@v5
+        with:
+          context: ./web
+          push: false
+          tags: project-manager/web:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
