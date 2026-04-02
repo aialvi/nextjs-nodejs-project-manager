@@ -85,7 +85,7 @@ export function KanbanBoard({ projectId, tasks }: KanbanBoardProps) {
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-4 h-full overflow-x-auto pb-4">
+      <div className="flex gap-4 min-h-[600px] overflow-x-auto pb-4">
         {STATUSES.map((status) => (
           <div key={status} className="flex-shrink-0 w-80">
             <KanbanColumn

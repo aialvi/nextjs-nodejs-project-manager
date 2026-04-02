@@ -52,7 +52,7 @@ export function ProjectBoard({ projectId }: ProjectBoardProps) {
   }
 
   return (
-    <div className="h-full flex">
+    <div className="flex flex-col lg:flex-row gap-6">
       {/* Main Content */}
       <div className={`flex-1 flex flex-col transition-all ${isAIOpen ? "mr-80" : ""}`}>
         {/* Header */}
@@ -109,9 +109,7 @@ export function ProjectBoard({ projectId }: ProjectBoardProps) {
         </div>
 
         {/* Kanban Board */}
-        <div className="flex-1 overflow-hidden">
-          <KanbanBoard projectId={projectId} tasks={tasks ?? []} />
-        </div>
+        <KanbanBoard projectId={projectId} tasks={tasks ?? []} />
       </div>
 
       {/* AI Assistant Panel */}
