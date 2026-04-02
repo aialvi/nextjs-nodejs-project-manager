@@ -18,15 +18,15 @@ export default async function TaskModalPage({ params }: TaskModalPageProps) {
       queryClient.prefetchQuery(taskQueryOptions(taskId)),
       queryClient.prefetchQuery(taskCommentsQueryOptions(taskId)),
     ]);
-
-    const dehydratedState = dehydrate(queryClient);
-
-    return (
-      <HydrationBoundary state={dehydratedState}>
-        <TaskDetailModal taskId={taskId} projectId={projectId} />
-      </HydrationBoundary>
-    );
   } catch {
     notFound();
   }
+
+  const dehydratedState = dehydrate(queryClient);
+
+  return (
+    <HydrationBoundary state={dehydratedState}>
+      <TaskDetailModal taskId={taskId} projectId={projectId} />
+    </HydrationBoundary>
+  );
 }

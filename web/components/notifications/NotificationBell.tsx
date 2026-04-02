@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { notificationsQueryOptions, unreadCountQueryOptions, type Notification } from "@/lib/queries";
 import { useAuth } from "@/contexts/AuthContext";
-import { Bell, Check, X } from "lucide-react";
+import { Bell, X } from "lucide-react";
 import { api } from "@/lib/api";
 import { useSocket } from "@/lib/socket";
 import Link from "next/link";

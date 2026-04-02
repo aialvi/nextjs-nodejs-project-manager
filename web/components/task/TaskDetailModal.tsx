@@ -1,9 +1,9 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { taskQueryOptions, taskCommentsQueryOptions, type Task, type Comment } from "@/lib/queries";
+import { taskQueryOptions, taskCommentsQueryOptions, type Task } from "@/lib/queries";
 import { useRouter } from "next/navigation";
-import { X, MessageSquare, Paperclip, MoreVertical } from "lucide-react";
+import { X, MessageSquare, MoreVertical } from "lucide-react";
 import { useState } from "react";
 import { useUpdateTask } from "@/hooks/useOptimisticTask";
 import { api } from "@/lib/api";
@@ -58,9 +58,9 @@ export function TaskDetailModal({ taskId, projectId }: TaskDetailModalProps) {
     updateTask.mutate({ id: taskId, status });
   };
 
-  const handlePriorityChange = (priority: Task["priority"]) => {
-    updateTask.mutate({ id: taskId, priority });
-  };
+//   const handlePriorityChange = (priority: Task["priority"]) => {
+//     updateTask.mutate({ id: taskId, priority });
+//   };
 
   const handleSubmitComment = async (e: React.FormEvent) => {
     e.preventDefault();

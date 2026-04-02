@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import {
   streamGenerateDescription,
   streamSuggestSubtasks,
@@ -12,7 +12,7 @@ export function useAIGeneration() {
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedText, setGeneratedText] = useState("");
   const [error, setError] = useState<string | null>(null);
-  const abortControllerRef = useRef<AbortController | null>(null);
+//   const abortControllerRef = useRef<AbortController | null>(null);
 
   const generateDescription = useCallback(async (options: GenerateDescriptionOptions) => {
     setIsGenerating(true);

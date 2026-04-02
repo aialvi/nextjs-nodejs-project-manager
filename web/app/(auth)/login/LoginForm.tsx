@@ -83,7 +83,7 @@ export function LoginForm() {
       </div>
 
       <div className="text-center text-sm">
-        <span className="text-gray-600 dark:text-gray-400">Don't have an account? </span>
+        <span className="text-gray-600 dark:text-gray-400">Don&apos;t have an account? </span>
         <a
           href="/register"
           className="font-medium text-blue-600 hover:text-blue-500 dark:text-blue-400 dark:hover:text-blue-300"

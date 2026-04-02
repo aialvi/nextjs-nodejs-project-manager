@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 
 // Routes that don't require authentication
-const publicRoutes = ["/login", "/register", "/health"];
+// const publicRoutes = ["/login", "/register", "/health"];
 // Routes that require authentication
 const protectedRoutes = ["/dashboard", "/projects", "/settings"];
 

@@ -1,4 +1,4 @@
-import { api, type PaginatedResponse } from "../api";
+import { api } from "../api";
 import { queryOptions } from "@tanstack/react-query";
 
 // Types

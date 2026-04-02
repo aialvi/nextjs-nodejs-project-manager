@@ -5,10 +5,9 @@ import { useEffect } from "react";
 import {
   activityFeedInfiniteOptions,
   formatActivityMessage,
-  type ActivityLog,
 } from "@/lib/queries";
 import { useSocket } from "@/lib/socket";
-import { useAuth } from "@/contexts/AuthContext";
+// import { useAuth } from "@/contexts/AuthContext";
 import { Clock } from "lucide-react";
 
 interface ActivityFeedProps {
@@ -16,7 +15,7 @@ interface ActivityFeedProps {
 }
 
 export function ActivityFeed({ projectId }: ActivityFeedProps) {
-  const { user } = useAuth();
+//   const { user } = useAuth();
   const token = typeof window !== "undefined" ? localStorage.getItem("access_token") : null;
 
   // Connect to Socket.io for realtime activity updates
@@ -37,9 +36,9 @@ export function ActivityFeed({ projectId }: ActivityFeedProps) {
 
   // Listen for socket events to refetch activity
   useEffect(() => {
-    const handleActivityUpdate = () => {
-      refetch();
-    };
+//     const handleActivityUpdate = () => {
+//       refetch();
+//     };
 
     // This would be triggered by Socket.io events
     // For now, we rely on the Socket.io setup in useSocket

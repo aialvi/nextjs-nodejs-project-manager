@@ -1,4 +1,4 @@
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { io, type Socket } from "socket.io-client";
 import { env } from "./env";
 import { useQueryClient } from "@tanstack/react-query";
@@ -12,7 +12,7 @@ export function useSocket({
   projectId: string | null;
   authToken: string | null;
 }) {
-  const socketRef = useRef<Socket | null>(null);
+  const [socket, setSocket] = useState<Socket | null>(null);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -29,23 +29,24 @@ export function useSocket({
     socket.emit("join-project", { projectId });
 
     // Listen for task updates from other users
-    socket.on("task.updated", (data) => {
+    socket.on("task.updated", () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
     });
 
-    socket.on("task.created", (data) => {
+    socket.on("task.created", () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
     });
 
-    socket.on("task.deleted", (data) => {
+    socket.on("task.deleted", () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
     });
 
-    socket.on("task.moved", (data) => {
+    socket.on("task.moved", () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
     });
 
-    socketRef.current = socket;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setSocket(socket);
 
     return () => {
       socket.emit("leave-project", { projectId });
@@ -57,7 +58,7 @@ export function useSocket({
     };
   }, [projectId, authToken, queryClient]);
 
-  return socketRef.current;
+  return socket;
 }
 
 // Hook to broadcast task updates

@@ -6,7 +6,7 @@ import { useAIGeneration } from "@/hooks/useAIGeneration";
 import type { Task } from "@/lib/queries";
 
 interface AIAssistantPanelProps {
-  projectId: string;
+// projectId: string;
   projectDescription?: string;
   tasks: Task[];
   onApplyDescription?: (description: string) => void;
@@ -15,7 +15,7 @@ interface AIAssistantPanelProps {
 }
 
 export function AIAssistantPanel({
-  projectId,
+// projectId,
   projectDescription,
   tasks,
   onApplyDescription,

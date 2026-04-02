@@ -3,7 +3,7 @@
 import { NotificationBell } from "./notifications";
 import { useAuth } from "@/contexts/AuthContext";
 import { useRouter } from "next/navigation";
-import { LogOut, User } from "lucide-react";
+import { LogOut } from "lucide-react";
 
 export function Header() {
   const { user, logout } = useAuth();

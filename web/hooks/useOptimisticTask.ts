@@ -1,12 +1,12 @@
 "use client";
 
-import { useMutation, useQueryClient, type UseMutationOptions } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import type { Task } from "@/lib/queries";
 
-type TaskContext = {
-  previousTasks?: Task[];
-};
+// type TaskContext = {
+//   previousTasks?: Task[];
+// };
 
 type TaskUpdate = Partial<Task> & { id: string };
 

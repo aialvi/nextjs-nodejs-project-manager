@@ -10,7 +10,7 @@ import { useEffect } from "react";
 export function DashboardContent() {
   const { user, isLoading: authLoading } = useAuth();
   const router = useRouter();
-  const { data: projects, isLoading, error } = useQuery(projectsQueryOptions());
+  const { data: projects, isLoading, error } = useQuery(projectsQueryOptions);
 
   useEffect(() => {
     if (!authLoading && !user) {
@@ -42,7 +42,7 @@ export function DashboardContent() {
             Welcome back, {user?.name || user?.email}
           </h1>
           <p className="text-gray-600 dark:text-gray-400 mt-1">
-            Here's what's happening with your projects
+            Here&apos;s what&apos;s happening with your projects
           </p>
         </div>
       </div>

@@ -32,7 +32,7 @@ export interface ActivityFeedResponse {
 // Format activity log for display
 export function formatActivityMessage(activity: ActivityLog): string {
   const userName = activity.user?.name || activity.user?.email || "Someone";
-  const entityName = activity.entityType;
+//  const entityName = activity.entityType;
 
   switch (activity.action) {
     case "task.created":
