@@ -1,0 +1,23 @@
+{
+  "name": "@project-manager/notification-worker",
+  "version": "1.0.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/index.ts",
+    "start": "node dist/index.js",
+    "typecheck": "tsc --noEmit",
+    "clean": "rm -rf dist"
+  },
+  "dependencies": {
+    "@project-manager/shared": "*",
+    "bullmq": "^5.1.8",
+    "nodemailer": "^6.9.9"
+  },
+  "devDependencies": {
+    "@types/nodemailer": "^6.4.14",
+    "tsx": "^4.7.0",
+    "typescript": "^5.3.3"
+  }
+}
