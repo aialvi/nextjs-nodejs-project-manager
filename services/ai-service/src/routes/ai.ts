@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { z } from "zod";
 import {
   generateDescription,
   suggestSubtasks,
@@ -8,6 +9,19 @@ import {
 
 const router = Router();
 
+// Validation schemas
+const generateDescriptionSchema = z.object({
+  title: z.string().min(1, "Title is required").max(200, "Title is too long"),
+  projectContext: z.string().optional(),
+  existingTasks: z.array(z.string()).optional(),
+});
+
+const suggestSubtasksSchema = z.object({
+  title: z.string().min(1, "Title is required").max(200, "Title is too long"),
+  description: z.string().optional(),
+  projectContext: z.string().optional(),
+});
+
 /**
  * POST /generate-description
  * Generate a task description using Claude
@@ -15,20 +29,19 @@ const router = Router();
  */
 router.post("/generate-description", async (req, res) => {
   try {
-    const { title, projectContext, existingTasks } = req.body;
+    const input = generateDescriptionSchema.parse(req.body);
 
-    if (!title || typeof title !== "string") {
-      return res.status(400).json({ error: "Title is required" });
-    }
-
-    const description = await generateDescription({
-      title,
-      projectContext,
-      existingTasks,
-    });
+    const description = await generateDescription(input);
 
     res.json({ description });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        error: "Validation failed",
+        details: error.errors,
+      });
+    }
+
     console.error("Error generating description:", error);
     res.status(500).json({
       error: "Failed to generate description",
@@ -44,20 +57,19 @@ router.post("/generate-description", async (req, res) => {
  */
 router.post("/suggest-subtasks", async (req, res) => {
   try {
-    const { title, description, projectContext } = req.body;
+    const input = suggestSubtasksSchema.parse(req.body);
 
-    if (!title || typeof title !== "string") {
-      return res.status(400).json({ error: "Title is required" });
-    }
-
-    const subtasks = await suggestSubtasks({
-      title,
-      description,
-      projectContext,
-    });
+    const subtasks = await suggestSubtasks(input);
 
     res.json({ subtasks });
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        error: "Validation failed",
+        details: error.errors,
+      });
+    }
+
     console.error("Error suggesting subtasks:", error);
     res.status(500).json({
       error: "Failed to suggest subtasks",
@@ -73,22 +85,14 @@ router.post("/suggest-subtasks", async (req, res) => {
  */
 router.post("/stream/generate-description", async (req, res) => {
   try {
-    const { title, projectContext, existingTasks } = req.body;
-
-    if (!title || typeof title !== "string") {
-      return res.status(400).json({ error: "Title is required" });
-    }
+    const input = generateDescriptionSchema.parse(req.body);
 
     // Set headers for SSE
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
 
-    const stream = streamGenerateDescription({
-      title,
-      projectContext,
-      existingTasks,
-    });
+    const stream = streamGenerateDescription(input);
 
     for await (const chunk of stream) {
       res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
@@ -97,11 +101,18 @@ router.post("/stream/generate-description", async (req, res) => {
     res.write("data: [DONE]\n\n");
     res.end();
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        error: "Validation failed",
+        details: error.errors,
+      });
+    }
+
     console.error("Error streaming description:", error);
-    res.write(
-      `data: ${JSON.stringify({ error: "Failed to generate description" })}\n\n`,
-    );
-    res.end();
+    res.status(500).json({
+      error: "Failed to generate description",
+      message: error instanceof Error ? error.message : "Unknown error",
+    });
   }
 });
 
@@ -112,22 +123,14 @@ router.post("/stream/generate-description", async (req, res) => {
  */
 router.post("/stream/suggest-subtasks", async (req, res) => {
   try {
-    const { title, description, projectContext } = req.body;
-
-    if (!title || typeof title !== "string") {
-      return res.status(400).json({ error: "Title is required" });
-    }
+    const input = suggestSubtasksSchema.parse(req.body);
 
     // Set headers for SSE
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
     res.setHeader("Connection", "keep-alive");
 
-    const stream = streamSuggestSubtasks({
-      title,
-      description,
-      projectContext,
-    });
+    const stream = streamSuggestSubtasks(input);
 
     for await (const chunk of stream) {
       res.write(`data: ${JSON.stringify({ chunk })}\n\n`);
@@ -136,11 +139,18 @@ router.post("/stream/suggest-subtasks", async (req, res) => {
     res.write("data: [DONE]\n\n");
     res.end();
   } catch (error) {
+    if (error instanceof z.ZodError) {
+      return res.status(400).json({
+        error: "Validation failed",
+        details: error.errors,
+      });
+    }
+
     console.error("Error streaming subtasks:", error);
-    res.write(
-      `data: ${JSON.stringify({ error: "Failed to suggest subtasks" })}\n\n`,
-    );
-    res.end();
+    res.status(500).json({
+      error: "Failed to suggest subtasks",
+      message: error instanceof Error ? error.message : "Unknown error",
+    });
   }
 });
 
