@@ -1,6 +1,7 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useCallback } from "react";
 import { io, type Socket } from "socket.io-client";
 import { env } from "./env";
+import { useQueryClient } from "@tanstack/react-query";
 
 const WS_URL = env.NEXT_PUBLIC_WS_URL;
 
@@ -12,6 +13,7 @@ export function useSocket({
   authToken: string | null;
 }) {
   const socketRef = useRef<Socket | null>(null);
+  const queryClient = useQueryClient();
 
   useEffect(() => {
     if (!projectId || !authToken) return;
@@ -26,15 +28,51 @@ export function useSocket({
 
     socket.emit("join-project", { projectId });
 
+    // Listen for task updates from other users
+    socket.on("task.updated", (data) => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    });
+
+    socket.on("task.created", (data) => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    });
+
+    socket.on("task.deleted", (data) => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    });
+
+    socket.on("task.moved", (data) => {
+      queryClient.invalidateQueries({ queryKey: ["tasks"] });
+    });
+
     socketRef.current = socket;
 
     return () => {
       socket.emit("leave-project", { projectId });
+      socket.off("task.updated");
+      socket.off("task.created");
+      socket.off("task.deleted");
+      socket.off("task.moved");
       socket.disconnect();
     };
-  }, [projectId, authToken]);
+  }, [projectId, authToken, queryClient]);
 
   return socketRef.current;
+}
+
+// Hook to broadcast task updates
+export function useTaskBroadcast() {
+  const broadcastUpdate = useCallback((projectId: string, taskId: string, data: unknown) => {
+    // This will be called after optimistic updates to notify other users
+    if (typeof window !== "undefined") {
+      const socket = (window as unknown as { __socket?: Socket }).__socket;
+      if (socket) {
+        socket.emit("task.update", { projectId, taskId, data });
+      }
+    }
+  }, []);
+
+  return { broadcastUpdate };
 }
 
 export type { Socket };
