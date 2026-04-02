@@ -1,36 +1,40 @@
 /**
  * Label service - Business logic for labels
+ * Uses Redis cache-aside pattern for performance
  */
 
 import * as labelRepo from '../repositories/label.repository';
+import * as labelCache from '../cache/label.cache';
+import * as projectCache from '../cache/project.cache';
+import * as taskCache from '../cache/task.cache';
 import * as projectRepo from '../repositories/project.repository';
 import { CreateLabelInput, UpdateLabelInput } from '../validators/task.validators';
 import { AppError } from '../utils/errorHandler';
 
 /**
- * Get labels by project ID
+ * Get labels by project ID (cached)
  */
 export async function getLabels(projectId: string, userId: string) {
   // Verify user is a member
-  const isMember = await projectRepo.isProjectMember(userId, projectId);
+  const isMember = await projectCache.isProjectMemberCached(userId, projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
-  return await labelRepo.findLabelsByProjectId(projectId);
+  return await labelCache.findLabelsByProjectIdCached(projectId);
 }
 
 /**
- * Create a label
+ * Create a label (invalidates cache)
  */
 export async function createLabel(input: CreateLabelInput, userId: string) {
   // Verify user is a member
-  const isMember = await projectRepo.isProjectMember(userId, input.projectId);
+  const isMember = await projectCache.isProjectMemberCached(userId, input.projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
-  return await labelRepo.createLabel({
+  return await labelCache.createLabelCached({
     projectId: input.projectId,
     name: input.name,
     color: input.color || '#3B82F6',
@@ -38,99 +42,84 @@ export async function createLabel(input: CreateLabelInput, userId: string) {
 }
 
 /**
- * Update a label
+ * Update a label (invalidates cache)
  */
 export async function updateLabel(id: string, input: UpdateLabelInput, userId: string) {
-  // Get the label first
-  const label = await labelRepo.findLabelById(id);
-  if (!label) {
-    throw new AppError(404, 'Label not found');
-  }
-
-  // Verify user is a member
-  const isMember = await projectRepo.isProjectMember(userId, label.projectId);
-  if (!isMember) {
-    throw new AppError(403, 'Not a member of this project');
-  }
-
-  return await labelRepo.updateLabel(id, input);
+  return await labelCache.updateLabelCached(id, input, userId);
 }
 
 /**
- * Delete a label
+ * Delete a label (invalidates cache)
  */
 export async function deleteLabel(id: string, userId: string) {
-  // Get the label first
-  const label = await labelRepo.findLabelById(id);
-  if (!label) {
-    throw new AppError(404, 'Label not found');
-  }
-
-  // Verify user is a member
-  const isMember = await projectRepo.isProjectMember(userId, label.projectId);
-  if (!isMember) {
-    throw new AppError(403, 'Not a member of this project');
-  }
-
-  await labelRepo.deleteLabel(id);
+  return await labelCache.deleteLabelCached(id, userId);
 }
 
 /**
- * Add label to task
+ * Add label to task (invalidates cache)
  */
 export async function addLabelToTask(taskId: string, labelId: string, userId: string) {
-  // Get task and label to verify access
-  const { findTaskById } = await import('../repositories/task.repository');
-  const task = await findTaskById(taskId);
+  // Get task to verify access
+  const task = await taskCache.findTaskByIdCached(taskId);
   if (!task) {
     throw new AppError(404, 'Task not found');
   }
 
   // Verify user is a member
-  const isMember = await projectRepo.isProjectMember(userId, task.projectId);
+  const isMember = await projectCache.isProjectMemberCached(userId, task.projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
   await labelRepo.addLabelToTask(taskId, labelId);
+
+  // Invalidate task cache
+  const { invalidateTask } = await import('../cache/cache.service');
+  await invalidateTask(taskId);
 }
 
 /**
- * Remove label from task
+ * Remove label from task (invalidates cache)
  */
 export async function removeLabelFromTask(taskId: string, labelId: string, userId: string) {
   // Get task to verify access
-  const { findTaskById } = await import('../repositories/task.repository');
-  const task = await findTaskById(taskId);
+  const task = await taskCache.findTaskByIdCached(taskId);
   if (!task) {
     throw new AppError(404, 'Task not found');
   }
 
   // Verify user is a member
-  const isMember = await projectRepo.isProjectMember(userId, task.projectId);
+  const isMember = await projectCache.isProjectMemberCached(userId, task.projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
   await labelRepo.removeLabelFromTask(taskId, labelId);
+
+  // Invalidate task cache
+  const { invalidateTask } = await import('../cache/cache.service');
+  await invalidateTask(taskId);
 }
 
 /**
- * Set task labels
+ * Set task labels (invalidates cache)
  */
 export async function setTaskLabels(taskId: string, labelIds: string[], userId: string) {
   // Get task to verify access
-  const { findTaskById } = await import('../repositories/task.repository');
-  const task = await findTaskById(taskId);
+  const task = await taskCache.findTaskByIdCached(taskId);
   if (!task) {
     throw new AppError(404, 'Task not found');
   }
 
   // Verify user is a member
-  const isMember = await projectRepo.isProjectMember(userId, task.projectId);
+  const isMember = await projectCache.isProjectMemberCached(userId, task.projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
   await labelRepo.setTaskLabels(taskId, labelIds);
+
+  // Invalidate task cache
+  const { invalidateTask } = await import('../cache/cache.service');
+  await invalidateTask(taskId);
 }

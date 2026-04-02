@@ -7,8 +7,18 @@
 
 import { app } from './app';
 import { env } from './config/env';
+import { cacheRedis } from './cache/cache.service';
 
 async function main() {
+  // Connect to Redis for caching
+  try {
+    await cacheRedis.connect();
+    console.log('[Task Service] Redis connected');
+  } catch (error) {
+    console.error('[Task Service] Failed to connect to Redis:', error);
+    // Don't exit - cache failures should not stop the service
+  }
+
   const server = app.listen(env.PORT, () => {
     console.log(`[Task Service] Listening on port ${env.PORT}`);
     console.log(`[Task Service] Environment: ${env.NODE_ENV}`);
@@ -26,6 +36,14 @@ async function main() {
       const prisma = getPrisma();
       await prisma.$disconnect();
       console.log('[Task Service] Database connection closed');
+
+      // Disconnect Redis
+      try {
+        await cacheRedis.quit();
+        console.log('[Task Service] Redis connection closed');
+      } catch (error) {
+        console.error('[Task Service] Error closing Redis:', error);
+      }
 
       process.exit(0);
     });

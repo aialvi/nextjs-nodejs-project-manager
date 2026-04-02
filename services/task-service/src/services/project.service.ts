@@ -1,24 +1,26 @@
 /**
  * Project service - Business logic for projects
+ * Uses Redis cache-aside pattern for performance
  */
 
 import * as projectRepo from '../repositories/project.repository';
+import * as projectCache from '../cache/project.cache';
 import * as labelRepo from '../repositories/label.repository';
 import { CreateProjectInput, UpdateProjectInput } from '../validators/task.validators';
 import { AppError } from '../utils/errorHandler';
 import { generateId } from '@project-manager/shared';
 
 /**
- * Get project by ID
+ * Get project by ID (cached)
  */
 export async function getProject(id: string, userId: string) {
   // Verify user is a member
-  const isMember = await projectRepo.isProjectMember(userId, id);
+  const isMember = await projectCache.isProjectMemberCached(userId, id);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
-  const project = await projectRepo.findProjectById(id);
+  const project = await projectCache.findProjectByIdCached(id);
   if (!project) {
     throw new AppError(404, 'Project not found');
   }
@@ -27,17 +29,17 @@ export async function getProject(id: string, userId: string) {
 }
 
 /**
- * Get all projects for a user
+ * Get all projects for a user (cached)
  */
 export async function getUserProjects(userId: string, options: { limit?: number; offset?: number } = {}) {
-  return await projectRepo.findProjectsByUserId(userId, options);
+  return await projectCache.findProjectsByUserIdCached(userId, options);
 }
 
 /**
- * Create a new project
+ * Create a new project (invalidates cache)
  */
 export async function createProject(input: CreateProjectInput, ownerId: string) {
-  return await projectRepo.createProject({
+  return await projectCache.createProjectCached({
     name: input.name,
     description: input.description,
     ownerId,
@@ -45,7 +47,7 @@ export async function createProject(input: CreateProjectInput, ownerId: string) 
 }
 
 /**
- * Update a project
+ * Update a project (invalidates cache)
  */
 export async function updateProject(id: string, input: UpdateProjectInput, userId: string) {
   // Verify user is an admin or owner of the project
@@ -54,11 +56,11 @@ export async function updateProject(id: string, input: UpdateProjectInput, userI
     throw new AppError(403, 'Must be project owner or admin to update');
   }
 
-  return await projectRepo.updateProject(id, input);
+  return await projectCache.updateProjectCached(id, input);
 }
 
 /**
- * Delete a project
+ * Delete a project (invalidates cache)
  */
 export async function deleteProject(id: string, userId: string) {
   // Verify user is the owner
@@ -67,15 +69,18 @@ export async function deleteProject(id: string, userId: string) {
     throw new AppError(403, 'Only project owners can delete projects');
   }
 
-  await projectRepo.deleteProject(id);
+  await projectCache.deleteProjectCached(id);
 }
 
 /**
- * Add member to project
+ * Add member to project (invalidates cache)
  */
 export async function addMember(projectId: string, userId: string, role: string = 'MEMBER', requestUserId: string) {
+  const { getProjectMemberRole } = await import('../repositories/project.repository');
+  const { invalidateUserProjects } = await import('../cache/cache.service');
+
   // Verify requester has permission
-  const requesterRole = await projectRepo.getProjectMemberRole(requestUserId, projectId);
+  const requesterRole = await getProjectMemberRole(requestUserId, projectId);
   if (!requesterRole) {
     throw new AppError(403, 'Not a member of this project');
   }
@@ -86,7 +91,7 @@ export async function addMember(projectId: string, userId: string, role: string 
   }
 
   // Check if user is already a member
-  const existingMember = await projectRepo.getProjectMemberRole(userId, projectId);
+  const existingMember = await getProjectMemberRole(userId, projectId);
   if (existingMember) {
     throw new AppError(409, 'User is already a member of this project');
   }
@@ -96,15 +101,25 @@ export async function addMember(projectId: string, userId: string, role: string 
     throw new AppError(403, 'Only owners can add other owners');
   }
 
-  return await projectRepo.addProjectMember(projectId, userId, role);
+  const member = await projectRepo.addProjectMember(projectId, userId, role);
+
+  // Invalidate project member cache and user's project list
+  const { invalidateProject } = await import('../cache/cache.service');
+  await invalidateProject(projectId);
+  await invalidateUserProjects(userId);
+
+  return member;
 }
 
 /**
- * Update member role
+ * Update member role (invalidates cache)
  */
 export async function updateMemberRole(projectId: string, userId: string, role: string, requestUserId: string) {
+  const { getProjectMemberRole, getProjectMembers } = await import('../repositories/project.repository');
+  const { invalidateProject } = await import('../cache/cache.service');
+
   // Verify requester has permission
-  const requesterRole = await projectRepo.getProjectMemberRole(requestUserId, projectId);
+  const requesterRole = await getProjectMemberRole(requestUserId, projectId);
   if (!requesterRole) {
     throw new AppError(403, 'Not a member of this project');
   }
@@ -116,10 +131,10 @@ export async function updateMemberRole(projectId: string, userId: string, role: 
 
   // Prevent removing/changing the last owner
   if (role !== 'OWNER') {
-    const member = await projectRepo.getProjectMemberRole(userId, projectId);
+    const member = await getProjectMemberRole(userId, projectId);
     if (member === 'OWNER') {
       // Count owners
-      const allMembers = await projectRepo.getProjectMembers(projectId);
+      const allMembers = await getProjectMembers(projectId);
       const ownerCount = allMembers.filter(m => m.role === 'OWNER').length;
       if (ownerCount <= 1) {
         throw new AppError(400, 'Cannot remove or downgrade the last owner');
@@ -132,15 +147,23 @@ export async function updateMemberRole(projectId: string, userId: string, role: 
     throw new AppError(403, 'Only owners can grant owner role');
   }
 
-  return await projectRepo.updateProjectMemberRole(projectId, userId, role);
+  const member = await projectRepo.updateProjectMemberRole(projectId, userId, role);
+
+  // Invalidate caches
+  await invalidateProject(projectId);
+
+  return member;
 }
 
 /**
- * Remove member from project
+ * Remove member from project (invalidates cache)
  */
 export async function removeMember(projectId: string, userId: string, requestUserId: string) {
+  const { getProjectMemberRole, getProjectMembers } = await import('../repositories/project.repository');
+  const { invalidateProject, invalidateUserProjects } = await import('../cache/cache.service');
+
   // Verify requester has permission
-  const requesterRole = await projectRepo.getProjectMemberRole(requestUserId, projectId);
+  const requesterRole = await getProjectMemberRole(requestUserId, projectId);
   if (!requesterRole) {
     throw new AppError(403, 'Not a member of this project');
   }
@@ -151,9 +174,9 @@ export async function removeMember(projectId: string, userId: string, requestUse
   }
 
   // Prevent removing the last owner
-  const memberRole = await projectRepo.getProjectMemberRole(userId, projectId);
+  const memberRole = await getProjectMemberRole(userId, projectId);
   if (memberRole === 'OWNER') {
-    const allMembers = await projectRepo.getProjectMembers(projectId);
+    const allMembers = await getProjectMembers(projectId);
     const ownerCount = allMembers.filter(m => m.role === 'OWNER').length;
     if (ownerCount <= 1) {
       throw new AppError(400, 'Cannot remove the last owner');
@@ -161,17 +184,21 @@ export async function removeMember(projectId: string, userId: string, requestUse
   }
 
   await projectRepo.removeProjectMember(projectId, userId);
+
+  // Invalidate caches
+  await invalidateProject(projectId);
+  await invalidateUserProjects(userId);
 }
 
 /**
- * Get project members
+ * Get project members (cached)
  */
 export async function getMembers(projectId: string, userId: string) {
   // Verify user is a member
-  const isMember = await projectRepo.isProjectMember(userId, projectId);
+  const isMember = await projectCache.isProjectMemberCached(userId, projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
-  return await projectRepo.getProjectMembers(projectId);
+  return await projectCache.getProjectMembersCached(projectId);
 }

@@ -1,18 +1,20 @@
 /**
  * Task service - Business logic for tasks
+ * Uses Redis cache-aside pattern for performance
  */
 
 import * as taskRepo from '../repositories/task.repository';
+import * as taskCache from '../cache/task.cache';
 import * as labelRepo from '../repositories/label.repository';
 import * as projectRepo from '../repositories/project.repository';
 import { CreateTaskInput, UpdateTaskInput, ReorderTasksInput } from '../validators/task.validators';
 import { AppError } from '../utils/errorHandler';
 
 /**
- * Get task by ID
+ * Get task by ID (cached)
  */
 export async function getTask(id: string) {
-  const task = await taskRepo.findTaskById(id);
+  const task = await taskCache.findTaskByIdCached(id);
 
   if (!task) {
     throw new AppError(404, 'Task not found');
@@ -22,7 +24,7 @@ export async function getTask(id: string) {
 }
 
 /**
- * Get tasks by query parameters
+ * Get tasks by query parameters (cached)
  */
 export async function getTasks(query: any, userId?: string) {
   const parsedQuery = {
@@ -37,28 +39,31 @@ export async function getTasks(query: any, userId?: string) {
 
   // If userId provided, verify project access
   if (userId && parsedQuery.projectId) {
-    const isMember = await projectRepo.isProjectMember(userId, parsedQuery.projectId);
+    const { isProjectMemberCached } = await import('../cache/project.cache');
+    const isMember = await isProjectMemberCached(userId, parsedQuery.projectId);
     if (!isMember) {
       throw new AppError(403, 'Not a member of this project');
     }
   }
 
-  return await taskRepo.findTasksByProjectId(parsedQuery.projectId || '', parsedQuery);
+  return await taskCache.findTasksByProjectIdCached(parsedQuery.projectId || '', parsedQuery);
 }
 
 /**
- * Create a new task
+ * Create a new task (invalidates cache)
  */
 export async function createTask(input: CreateTaskInput, userId: string) {
+  const { isProjectMemberCached } = await import('../cache/project.cache');
+
   // Verify user is a member of the project
-  const isMember = await projectRepo.isProjectMember(userId, input.projectId);
+  const isMember = await isProjectMemberCached(userId, input.projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
   // If assigneeId provided, verify they are also a member
   if (input.assigneeId) {
-    const assigneeMember = await projectRepo.isProjectMember(input.assigneeId, input.projectId);
+    const assigneeMember = await isProjectMemberCached(input.assigneeId, input.projectId);
     if (!assigneeMember) {
       throw new AppError(400, 'Assignee is not a member of this project');
     }
@@ -66,7 +71,7 @@ export async function createTask(input: CreateTaskInput, userId: string) {
 
   // If parentId provided, verify it exists and is in the same project
   if (input.parentId) {
-    const parentTask = await taskRepo.findTaskById(input.parentId);
+    const parentTask = await taskCache.findTaskByIdCached(input.parentId);
     if (!parentTask || parentTask.projectId !== input.projectId) {
       throw new AppError(400, 'Invalid parent task');
     }
@@ -75,12 +80,12 @@ export async function createTask(input: CreateTaskInput, userId: string) {
   // Get the next position if not provided
   let position = input.position;
   if (position === undefined) {
-    const lastTask = await taskRepo.findTasksByProjectId(input.projectId, { limit: 1, offset: 0 });
+    const lastTask = await taskCache.findTasksByProjectIdCached(input.projectId, { limit: 1, offset: 0 });
     position = lastTask.tasks.length > 0 ? Math.max(...lastTask.tasks.map(t => t.position)) + 1 : 0;
   }
 
   // Create the task
-  const task = await taskRepo.createTask({
+  const task = await taskCache.createTaskCached({
     projectId: input.projectId,
     title: input.title,
     description: input.description,
@@ -95,25 +100,29 @@ export async function createTask(input: CreateTaskInput, userId: string) {
   // Add labels if provided
   if (input.labelIds && input.labelIds.length > 0) {
     await labelRepo.setTaskLabels(task.id, input.labelIds);
-    // Refetch to include labels
-    return await taskRepo.findTaskById(task.id);
+    // Invalidate task cache to refetch with labels
+    const { invalidateTask } = await import('../cache/cache.service');
+    await invalidateTask(task.id);
+    return await taskCache.findTaskByIdCached(task.id);
   }
 
   return task;
 }
 
 /**
- * Update a task
+ * Update a task (invalidates cache)
  */
 export async function updateTask(id: string, input: UpdateTaskInput, userId: string) {
   // Get the task first to check project access
-  const existingTask = await taskRepo.findTaskById(id);
+  const existingTask = await taskCache.findTaskByIdCached(id);
   if (!existingTask) {
     throw new AppError(404, 'Task not found');
   }
 
+  const { isProjectMemberCached } = await import('../cache/project.cache');
+
   // Verify user is a member of the project
-  const isMember = await projectRepo.isProjectMember(userId, existingTask.projectId);
+  const isMember = await isProjectMemberCached(userId, existingTask.projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
@@ -123,7 +132,7 @@ export async function updateTask(id: string, input: UpdateTaskInput, userId: str
     if (input.assigneeId === null) {
       // Unassigning is allowed
     } else {
-      const assigneeMember = await projectRepo.isProjectMember(input.assigneeId, existingTask.projectId);
+      const assigneeMember = await isProjectMemberCached(input.assigneeId, existingTask.projectId);
       if (!assigneeMember) {
         throw new AppError(400, 'Assignee is not a member of this project');
       }
@@ -137,7 +146,7 @@ export async function updateTask(id: string, input: UpdateTaskInput, userId: str
     } else if (input.parentId === id) {
       throw new AppError(400, 'Task cannot be its own parent');
     } else {
-      const parentTask = await taskRepo.findTaskById(input.parentId);
+      const parentTask = await taskCache.findTaskByIdCached(input.parentId);
       if (!parentTask || parentTask.projectId !== existingTask.projectId) {
         throw new AppError(400, 'Invalid parent task');
       }
@@ -156,71 +165,87 @@ export async function updateTask(id: string, input: UpdateTaskInput, userId: str
   if (input.position !== undefined) updateData.position = input.position;
   if (input.parentId !== undefined) updateData.parent = input.parentId ? { connect: { id: input.parentId } } : { disconnect: true };
 
-  return await taskRepo.updateTask(id, updateData);
+  return await taskCache.updateTaskCached(id, updateData);
 }
 
 /**
- * Update task status
+ * Update task status (invalidates cache)
  */
 export async function updateTaskStatus(id: string, status: string, userId: string) {
   const task = await getTask(id);
 
+  const { isProjectMemberCached } = await import('../cache/project.cache');
+
   // Verify user is a member of the project
-  const isMember = await projectRepo.isProjectMember(userId, task.projectId);
+  const isMember = await isProjectMemberCached(userId, task.projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
-  return await taskRepo.updateTask(id, { status });
+  return await taskCache.updateTaskCached(id, { status });
 }
 
 /**
- * Reorder tasks
+ * Reorder tasks (invalidates cache)
  */
 export async function reorderTasks(input: ReorderTasksInput, userId: string) {
   // Verify user has access to all projects being modified
   const taskIds = input.tasks.map(t => t.id);
-  const tasks = await Promise.all(taskIds.map(id => taskRepo.findTaskById(id)));
+  const tasks = await Promise.all(taskIds.map(id => taskCache.findTaskByIdCached(id)));
+
+  const { isProjectMemberCached } = await import('../cache/project.cache');
 
   for (const task of tasks) {
     if (!task) {
       throw new AppError(404, 'One or more tasks not found');
     }
 
-    const isMember = await projectRepo.isProjectMember(userId, task.projectId);
+    const isMember = await isProjectMemberCached(userId, task.projectId);
     if (!isMember) {
       throw new AppError(403, 'Not a member of one or more projects');
     }
   }
 
   await taskRepo.reorderTasks(input.tasks);
+
+  // Invalidate all affected projects
+  const projectIds = new Set(tasks.map(t => t.projectId));
+  for (const projectId of projectIds) {
+    const { invalidateProject } = await import('../cache/cache.service');
+    await invalidateProject(projectId);
+  }
+
   return { success: true };
 }
 
 /**
- * Delete a task
+ * Delete a task (invalidates cache)
  */
 export async function deleteTask(id: string, userId: string) {
   const task = await getTask(id);
 
+  const { isProjectMemberCached } = await import('../cache/project.cache');
+
   // Verify user is a member of the project
-  const isMember = await projectRepo.isProjectMember(userId, task.projectId);
+  const isMember = await isProjectMemberCached(userId, task.projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
-  await taskRepo.deleteTask(id);
+  await taskCache.deleteTaskCached(id);
 }
 
 /**
- * Get task counts by status for a project
+ * Get task counts by status for a project (cached)
  */
 export async function getTaskCounts(projectId: string, userId: string) {
+  const { isProjectMemberCached } = await import('../cache/project.cache');
+
   // Verify user is a member of the project
-  const isMember = await projectRepo.isProjectMember(userId, projectId);
+  const isMember = await isProjectMemberCached(userId, projectId);
   if (!isMember) {
     throw new AppError(403, 'Not a member of this project');
   }
 
-  return await taskRepo.countTasksByStatus(projectId);
+  return await taskCache.getTaskCountsCached(projectId);
 }
