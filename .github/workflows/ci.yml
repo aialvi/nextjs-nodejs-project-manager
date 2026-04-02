@@ -20,15 +20,23 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        service:
-          - api-gateway
-          - auth-service
-          - task-service
-          - ai-service
-          - realtime-worker
-          - notification-worker
-          - audit-worker
-          - web
+        include:
+          - service: api-gateway
+            path: services/api-gateway
+          - service: auth-service
+            path: services/auth-service
+          - service: task-service
+            path: services/task-service
+          - service: ai-service
+            path: services/ai-service
+          - service: realtime-worker
+            path: services/realtime-worker
+          - service: notification-worker
+            path: services/notification-worker
+          - service: audit-worker
+            path: services/audit-worker
+          - service: web
+            path: web
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,7 +61,7 @@ jobs:
         run: pnpm run build
 
       - name: Type check ${{ matrix.service }}
-        working-directory: services/${{ matrix.service }}
+        working-directory: ./${{ matrix.path }}
         run: pnpm run typecheck || npm run typecheck
 
   # Run tests
