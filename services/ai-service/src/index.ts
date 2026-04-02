@@ -5,11 +5,16 @@
  * Port: 3003
  */
 
-import express from "express";
+import express, { type Request, type Response, type NextFunction } from "express";
 import helmet from "helmet";
 import cors from "cors";
 import aiRoutes from "./routes/ai";
 import { errorHandler, notFound } from "./middleware/errorHandler";
+import {
+  register,
+  httpRequestCounter,
+  httpRequestDuration,
+} from "./metrics/prometheus";
 
 const app = express();
 const PORT = process.env.PORT || 3003;
@@ -27,14 +32,62 @@ app.use(
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Request ID middleware
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  req.headers["x-request-id"] = req.headers["x-request-id"] || `req_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  next();
+});
+
+// Metrics middleware
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const start = Date.now();
+
+  res.on("finish", () => {
+    const duration = (Date.now() - start) / 1000;
+    const route = req.route?.path || req.path;
+
+    httpRequestCounter.inc({
+      method: req.method,
+      route,
+      status_code: res.statusCode,
+    });
+
+    httpRequestDuration.observe(
+      {
+        method: req.method,
+        route,
+        status_code: res.statusCode,
+      },
+      duration,
+    );
+  });
+
+  next();
+});
+
 // Request logging
-app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] ${req.method} ${req.path}`);
+app.use((req: Request, _res: Response, next: NextFunction) => {
+  const start = Date.now();
+  res.on("finish", () => {
+    const duration = Date.now() - start;
+    console.log(
+      JSON.stringify({
+        level: "info",
+        method: req.method,
+        path: req.path,
+        status: res.statusCode,
+        duration: `${duration}ms`,
+        requestId: req.headers["x-request-id"],
+        service: "ai-service",
+        timestamp: new Date().toISOString(),
+      }),
+    );
+  });
   next();
 });
 
 // Health check
-app.get("/health", (req, res) => {
+app.get("/health", (_req: Request, res: Response) => {
   res.json({
     status: "ok",
     service: "ai-service",
@@ -42,12 +95,10 @@ app.get("/health", (req, res) => {
   });
 });
 
-// Metrics endpoint
-app.get("/metrics", (req, res) => {
-  res.json({
-    service: "ai-service",
-    uptime: process.uptime(),
-  });
+// Metrics endpoint for Prometheus
+app.get("/metrics", async (_req: Request, res: Response) => {
+  res.set("Content-Type", register.contentType);
+  res.end(await register.metrics());
 });
 
 // AI routes

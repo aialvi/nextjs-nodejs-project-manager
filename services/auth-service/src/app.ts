@@ -8,6 +8,11 @@ import cors from 'cors';
 import { router } from './routes';
 import { errorHandler } from './utils/errorHandler';
 import { env } from './config/env';
+import {
+  register,
+  httpRequestCounter,
+  httpRequestDuration,
+} from './metrics/prometheus';
 
 const app = express();
 
@@ -27,6 +32,30 @@ app.use(express.urlencoded({ extended: true }));
 // Request ID middleware
 app.use((req: Request, _res: Response, next: NextFunction) => {
   req.headers['x-request-id'] = req.headers['x-request-id'] || `req_${Date.now()}_${Math.random().toString(36).substring(7)}`;
+  next();
+});
+
+// Metrics middleware
+app.use((req: Request, res: Response, next: NextFunction) => {
+  const start = Date.now();
+
+  res.on('finish', () => {
+    const duration = (Date.now() - start) / 1000;
+    const route = req.route?.path || req.path;
+
+    httpRequestCounter.inc({
+      method: req.method,
+      route,
+      status_code: res.statusCode,
+    });
+
+    httpRequestDuration.observe({
+      method: req.method,
+      route,
+      status_code: res.statusCode,
+    }, duration);
+  });
+
   next();
 });
 
@@ -51,6 +80,12 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 
 // Routes
 app.use('/', router);
+
+// Metrics endpoint for Prometheus
+app.get('/metrics', async (_req: Request, res: Response) => {
+  res.set('Content-Type', register.contentType);
+  res.end(await register.metrics());
+});
 
 // 404 handler
 app.use((req: Request, res: Response) => {

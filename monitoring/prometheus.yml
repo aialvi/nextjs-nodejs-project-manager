@@ -1,0 +1,87 @@
+# Prometheus configuration for scraping metrics from all services
+
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    cluster: "project-manager"
+    environment: "development"
+
+# Alertmanager configuration (optional - add alertmanager later)
+# alerting:
+#   alertmanagers:
+#     - static_configs:
+#         - targets:
+
+# Rule files (optional - add alerting rules later)
+# rule_files:
+
+scrape_configs:
+  # Prometheus itself
+  - job_name: "prometheus"
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  # API Gateway
+  - job_name: "api-gateway"
+    static_configs:
+      - targets: ["api-gateway:3000"]
+        labels:
+          service: "api-gateway"
+
+  # Auth Service
+  - job_name: "auth-service"
+    static_configs:
+      - targets: ["auth-service:3001"]
+        labels:
+          service: "auth-service"
+
+  # Task Service
+  - job_name: "task-service"
+    static_configs:
+      - targets: ["task-service:3002"]
+        labels:
+          service: "task-service"
+
+  # AI Service
+  - job_name: "ai-service"
+    static_configs:
+      - targets: ["ai-service:3003"]
+        labels:
+          service: "ai-service"
+
+  # Realtime Worker
+  - job_name: "realtime-worker"
+    static_configs:
+      - targets: ["realtime-worker:3004"]
+        labels:
+          service: "realtime-worker"
+
+  # Notification Worker
+  - job_name: "notification-worker"
+    static_configs:
+      - targets: ["notification-worker:3005"]
+        labels:
+          service: "notification-worker"
+
+  # Audit Worker
+  - job_name: "audit-worker"
+    static_configs:
+      - targets: ["audit-worker:3006"]
+        labels:
+          service: "audit-worker"
+
+  # Redis Exporter (optional - add redis-exporter container to monitor Redis)
+  # - job_name: "redis"
+  #   static_configs:
+  #     - targets: ["redis-exporter:9121"]
+
+  # PostgreSQL Exporter (optional - add postgres-exporter container to monitor DB)
+  # - job_name: "postgres"
+  #   static_configs:
+  #     - targets: ["postgres-exporter:9187"]
+
+  # Node Exporter (optional - add node-exporter container for host metrics)
+  # - job_name: "node"
+  #   static_configs:
+  #     - targets: ["node-exporter:9100"]
